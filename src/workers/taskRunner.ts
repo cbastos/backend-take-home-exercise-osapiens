@@ -17,6 +17,40 @@ export class TaskRunner {
         private taskRepository: Repository<Task>,
     ) {}
 
+    private async buildFinalResultPayload(workflow: Workflow): Promise<string> {
+        const resultRepository = this.taskRepository.manager.getRepository(Result);
+        const taskIds = workflow.tasks.map(task => task.taskId);
+        const resultRows = taskIds.length
+            ? await resultRepository
+                .createQueryBuilder('result')
+                .where('result.taskId IN (:...taskIds)', { taskIds })
+                .getMany()
+            : [];
+
+        const resultsByTaskId = new Map(resultRows.map(row => [row.taskId, row]));
+
+        const taskSummaries = workflow.tasks
+            .slice()
+            .sort((left, right) => left.stepNumber - right.stepNumber)
+            .map(task => {
+                const resultRow = resultsByTaskId.get(task.taskId);
+                const parsedOutput = resultRow?.data ? JSON.parse(resultRow.data) : null;
+                return {
+                    taskId: task.taskId,
+                    type: task.taskType,
+                    status: task.status,
+                    output: parsedOutput,
+                    error: task.status === TaskStatus.Failed ? 'Task failed' : null,
+                };
+            });
+
+        return JSON.stringify({
+            workflowId: workflow.workflowId,
+            status: workflow.status,
+            tasks: taskSummaries,
+        });
+    }
+
     private async updateWorkflowStatus(workflowId: string): Promise<void> {
         const workflowRepository = this.taskRepository.manager.getRepository(Workflow);
         const currentWorkflow = await workflowRepository.findOne({
@@ -37,6 +71,15 @@ export class TaskRunner {
             currentWorkflow.status = WorkflowStatus.Completed;
         } else {
             currentWorkflow.status = WorkflowStatus.InProgress;
+        }
+
+        if (
+            currentWorkflow.status === WorkflowStatus.Completed ||
+            currentWorkflow.status === WorkflowStatus.Failed
+        ) {
+            currentWorkflow.finalResult = await this.buildFinalResultPayload(currentWorkflow);
+        } else {
+            currentWorkflow.finalResult = null;
         }
 
         await workflowRepository.save(currentWorkflow);

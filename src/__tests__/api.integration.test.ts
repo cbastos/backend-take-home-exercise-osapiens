@@ -394,6 +394,97 @@ describe("API integration tests", () => {
     expect(tasksByType.get("notification")?.status).toBe(TaskStatus.Failed);
   });
 
+  it("POST /analysis saves workflow.finalResult with all task outputs on success", async () => {
+    const response = await request(app)
+      .post("/analysis")
+      .send({
+        clientId: "client-test-final-result-success",
+        workflowName: "fullPipeline",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-63.624885020050996, -10.311050368263523],
+                [-63.624885020050996, -10.367865108370523],
+                [-63.61278302732815, -10.367865108370523],
+                [-63.61278302732815, -10.311050368263523],
+                [-63.624885020050996, -10.311050368263523],
+              ],
+            ],
+          },
+          properties: {},
+        },
+      });
+
+    expect(response.status).toBe(202);
+    expect(response.body.workflowId).toEqual(expect.any(String));
+
+    const workflow = await waitForWorkflowToFinish(response.body.workflowId, 30000);
+    expect(workflow.status).toBe(WorkflowStatus.Completed);
+    expect(workflow.finalResult).toEqual(expect.any(String));
+
+    const finalResult = JSON.parse(workflow.finalResult as string) as {
+      workflowId: string;
+      status: string;
+      tasks: Array<{
+        taskId: string;
+        type: string;
+        status: string;
+        output: unknown;
+        error: string | null;
+      }>;
+    };
+
+    expect(finalResult.workflowId).toBe(workflow.workflowId);
+    expect(finalResult.status).toBe(WorkflowStatus.Completed);
+    expect(finalResult.tasks).toHaveLength(4);
+    expect(finalResult.tasks.every((task) => task.status === TaskStatus.Completed)).toBe(
+      true,
+    );
+  });
+
+  it("POST /analysis saves workflow.finalResult including failure information", async () => {
+    const response = await request(app)
+      .post("/analysis")
+      .send({
+        clientId: "client-test-final-result-failed",
+        workflowName: "dependencyChain",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [-63.624885020050996, -10.311050368263523],
+          },
+          properties: {},
+        },
+      });
+
+    expect(response.status).toBe(202);
+    expect(response.body.workflowId).toEqual(expect.any(String));
+
+    const workflow = await waitForWorkflowToFinish(response.body.workflowId, 30000);
+    expect(workflow.status).toBe(WorkflowStatus.Failed);
+    expect(workflow.finalResult).toEqual(expect.any(String));
+
+    const finalResult = JSON.parse(workflow.finalResult as string) as {
+      workflowId: string;
+      status: string;
+      tasks: Array<{
+        type: string;
+        status: string;
+        error: string | null;
+      }>;
+    };
+
+    expect(finalResult.workflowId).toBe(workflow.workflowId);
+    expect(finalResult.status).toBe(WorkflowStatus.Failed);
+    const failedTasks = finalResult.tasks.filter((task) => task.status === TaskStatus.Failed);
+    expect(failedTasks.length).toBeGreaterThan(0);
+    expect(failedTasks.every((task) => task.error === "Task failed")).toBe(true);
+  });
+
   test.each([
     ["dependencyChain"],
     ["fullPipeline"],
