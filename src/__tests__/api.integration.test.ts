@@ -195,6 +195,81 @@ describe("API integration tests", () => {
     expect(response.body.message).toBe("Workflow not found");
   });
 
+  it("GET /workflow/:id/results returns finalResult for completed workflow", async () => {
+    const createResponse = await request(app)
+      .post("/analysis")
+      .send({
+        clientId: "client-results-completed",
+        workflowName: "fullPipeline",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-63.624885020050996, -10.311050368263523],
+                [-63.624885020050996, -10.367865108370523],
+                [-63.61278302732815, -10.367865108370523],
+                [-63.61278302732815, -10.311050368263523],
+                [-63.624885020050996, -10.311050368263523],
+              ],
+            ],
+          },
+          properties: {},
+        },
+      });
+
+    expect(createResponse.status).toBe(202);
+    const workflow = await waitForWorkflowToFinish(createResponse.body.workflowId, 45000);
+    expect(workflow.status).toBe(WorkflowStatus.Completed);
+
+    const resultsResponse = await request(app).get(
+      `/workflow/${createResponse.body.workflowId}/results`,
+    );
+
+    expect(resultsResponse.status).toBe(200);
+    expect(resultsResponse.body.workflowId).toBe(createResponse.body.workflowId);
+    expect(resultsResponse.body.status).toBe(WorkflowStatus.Completed);
+    expect(resultsResponse.body.finalResult).toEqual(expect.any(String));
+  });
+
+  it("GET /workflow/:id/results returns 400 when workflow is not completed", async () => {
+    const createResponse = await request(app)
+      .post("/analysis")
+      .send({
+        clientId: "client-results-not-completed",
+        workflowName: "dependencyChain",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [-63.624885020050996, -10.311050368263523],
+          },
+          properties: {},
+        },
+      });
+
+    expect(createResponse.status).toBe(202);
+    const workflow = await waitForWorkflowToFinish(createResponse.body.workflowId, 45000);
+    expect(workflow.status).toBe(WorkflowStatus.Failed);
+
+    const resultsResponse = await request(app).get(
+      `/workflow/${createResponse.body.workflowId}/results`,
+    );
+
+    expect(resultsResponse.status).toBe(400);
+    expect(resultsResponse.body.message).toBe("Workflow is not completed yet");
+  });
+
+  it("GET /workflow/:id/results returns 404 for unknown workflow", async () => {
+    const response = await request(app).get(
+      "/workflow/00000000-0000-0000-0000-000000000000/results",
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.body.message).toBe("Workflow not found");
+  });
+
   it("POST /analysis creates and completes a workflow with results", async () => {
     const response = await request(app)
       .post("/analysis")
