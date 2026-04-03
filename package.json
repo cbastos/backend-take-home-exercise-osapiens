@@ -5,6 +5,7 @@
     "test": "jest --passWithNoTests"
   },
   "dependencies": {
+    "@turf/area": "^7.3.4",
     "@turf/turf": "^7.1.0",
     "@types/geojson": "^7946.0.15",
     "bcrypt": "^5.1.1",

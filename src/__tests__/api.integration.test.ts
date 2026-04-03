@@ -15,7 +15,10 @@ jest.setTimeout(20000);
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function waitForWorkflowToFinish(workflowId: string, timeoutMs = 12000): Promise<Workflow> {
+async function waitForWorkflowToFinish(
+  workflowId: string,
+  timeoutMs = 12000,
+): Promise<Workflow> {
   const workflowRepository = AppDataSource.getRepository(Workflow);
   const start = Date.now();
 
@@ -27,7 +30,8 @@ async function waitForWorkflowToFinish(workflowId: string, timeoutMs = 12000): P
 
     if (
       workflow &&
-      (workflow.status === WorkflowStatus.Completed || workflow.status === WorkflowStatus.Failed)
+      (workflow.status === WorkflowStatus.Completed ||
+        workflow.status === WorkflowStatus.Failed)
     ) {
       return workflow;
     }
@@ -38,31 +42,65 @@ async function waitForWorkflowToFinish(workflowId: string, timeoutMs = 12000): P
   throw new Error(`Timed out waiting for workflow ${workflowId} to finish`);
 }
 
+async function waitForTaskByTypeToFinish(
+  workflowId: string,
+  taskType: string,
+  timeoutMs = 12000,
+): Promise<Task> {
+  const taskRepository = AppDataSource.getRepository(Task);
+  const start = Date.now();
+
+  while (Date.now() - start < timeoutMs) {
+    const task = await taskRepository.findOne({
+      where: { taskType, workflow: { workflowId } },
+      relations: ["workflow"],
+    });
+
+    if (
+      task &&
+      (task.status === TaskStatus.Completed ||
+        task.status === TaskStatus.Failed)
+    ) {
+      return task;
+    }
+
+    await sleep(100);
+  }
+
+  throw new Error(
+    `Timed out waiting for task type ${taskType} in workflow ${workflowId} to finish`,
+  );
+}
+
 describe("API integration tests", () => {
-  let keepWorkerRunning = true;
-  let workerPromise: Promise<void>;
+  let keepWorkerRunning = false;
+  let workerPromise: Promise<void> | null = null;
 
   beforeAll(async () => {
     if (!AppDataSource.isInitialized) {
       await AppDataSource.initialize();
     }
+  });
 
+  beforeEach(async () => {
+    keepWorkerRunning = true;
     workerPromise = taskWorker({
       pollIntervalMs: 50,
       shouldContinue: () => keepWorkerRunning,
     });
   });
 
-  beforeEach(async () => {
+  afterEach(async () => {
+    keepWorkerRunning = false;
+    await workerPromise;
+    workerPromise = null;
+
     await AppDataSource.getRepository(Result).clear();
     await AppDataSource.getRepository(Task).clear();
     await AppDataSource.getRepository(Workflow).clear();
   });
 
   afterAll(async () => {
-    keepWorkerRunning = false;
-    await workerPromise;
-
     if (AppDataSource.isInitialized) {
       await AppDataSource.destroy();
     }
@@ -77,41 +115,127 @@ describe("API integration tests", () => {
   });
 
   it("POST /analysis creates and completes a workflow with results", async () => {
-    const response = await request(app).post("/analysis").send({
-      clientId: "client-test-1",
-      geoJson: {
-        type: "Feature",
-        geometry: {
-          type: "Polygon",
-          coordinates: [
-            [
-              [-63.624885020050996, -10.311050368263523],
-              [-63.624885020050996, -10.367865108370523],
-              [-63.61278302732815, -10.367865108370523],
-              [-63.61278302732815, -10.311050368263523],
-              [-63.624885020050996, -10.311050368263523],
+    const response = await request(app)
+      .post("/analysis")
+      .send({
+        clientId: "client-test-1",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-63.624885020050996, -10.311050368263523],
+                [-63.624885020050996, -10.367865108370523],
+                [-63.61278302732815, -10.367865108370523],
+                [-63.61278302732815, -10.311050368263523],
+                [-63.624885020050996, -10.311050368263523],
+              ],
             ],
-          ],
+          },
+          properties: {},
         },
-        properties: {},
-      },
-    });
+      });
 
     expect(response.status).toBe(202);
     expect(response.body.workflowId).toEqual(expect.any(String));
-
     const workflow = await waitForWorkflowToFinish(response.body.workflowId);
     expect(workflow.status).toBe(WorkflowStatus.Completed);
-    expect(workflow.tasks).toHaveLength(2);
-    expect(workflow.tasks.every((task) => task.status === TaskStatus.Completed)).toBe(true);
-
+    expect(workflow.tasks).toHaveLength(3);
+    expect(
+      workflow.tasks.every((task) => task.status === TaskStatus.Completed),
+    ).toBe(true);
     const taskIds = workflow.tasks.map((task) => task.taskId);
     const results = await AppDataSource.getRepository(Result)
       .createQueryBuilder("result")
       .where("result.taskId IN (:...taskIds)", { taskIds })
       .getMany();
-
-    expect(results).toHaveLength(2);
+    expect(results).toHaveLength(3);
     expect(results.every((result) => result.data !== null)).toBe(true);
+    const polygonTask = workflow.tasks.find(
+      (task) => task.taskType === "polygonArea",
+    );
+    expect(polygonTask).toBeDefined();
+    const polygonResult = results.find(
+      (result) => result.taskId === polygonTask?.taskId,
+    );
+    expect(polygonResult).toBeDefined();
+    expect(polygonResult?.data).not.toBeNull();
+    const polygonOutput = JSON.parse(polygonResult!.data as string) as {
+      areaSquareMeters: number;
+    };
+    expect(polygonOutput.areaSquareMeters).toEqual(expect.any(Number));
+    expect(polygonOutput.areaSquareMeters).toBeGreaterThan(0);
+  });
+
+  it("POST /analysis marks polygonArea task as failed for invalid polygon GeoJSON", async () => {
+    const response = await request(app)
+      .post("/analysis")
+      .send({
+        clientId: "client-test-invalid-polygon",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [-63.624885020050996, -10.311050368263523],
+          },
+          properties: {},
+        },
+      });
+
+    expect(response.status).toBe(202);
+    expect(response.body.workflowId).toEqual(expect.any(String));
+    const polygonTask = await waitForTaskByTypeToFinish(
+      response.body.workflowId,
+      "polygonArea",
+    );
+    expect(polygonTask.status).toBe(TaskStatus.Failed);
+  });
+
+  it("POST /analysis persists polygonArea output in database on success", async () => {
+    const response = await request(app)
+      .post("/analysis")
+      .send({
+        clientId: "client-test-polygon-output-db",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-63.624885020050996, -10.311050368263523],
+                [-63.624885020050996, -10.367865108370523],
+                [-63.61278302732815, -10.367865108370523],
+                [-63.61278302732815, -10.311050368263523],
+                [-63.624885020050996, -10.311050368263523],
+              ],
+            ],
+          },
+          properties: {},
+        },
+      });
+
+    expect(response.status).toBe(202);
+    expect(response.body.workflowId).toEqual(expect.any(String));
+
+    const polygonTask = await waitForTaskByTypeToFinish(
+      response.body.workflowId,
+      "polygonArea",
+    );
+    expect(polygonTask.status).toBe(TaskStatus.Completed);
+    expect(polygonTask.resultId).toEqual(expect.any(String));
+
+    const persistedResult = await AppDataSource.getRepository(Result).findOne({
+      where: { taskId: polygonTask.taskId },
+    });
+
+    expect(persistedResult).toBeDefined();
+    expect(persistedResult?.data).not.toBeNull();
+
+    const output = JSON.parse(persistedResult!.data as string) as {
+      areaSquareMeters: number;
+    };
+    expect(output.areaSquareMeters).toEqual(expect.any(Number));
+    expect(output.areaSquareMeters).toBeGreaterThan(0);
   });
 });

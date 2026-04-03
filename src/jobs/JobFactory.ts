@@ -1,8 +1,10 @@
 import { Job } from './Job';
 import { DataAnalysisJob } from './DataAnalysisJob';
 import { EmailNotificationJob } from './EmailNotificationJob';
+import { PolygonAreaJob } from './PolygonAreaJob';
 
 const jobMap: Record<string, () => Job> = {
+    'polygonArea': () => new PolygonAreaJob(),
     'analysis': () => new DataAnalysisJob(),
     'notification': () => new EmailNotificationJob(),
 };
