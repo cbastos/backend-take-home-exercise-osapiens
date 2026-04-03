@@ -10,3 +10,4 @@ steps:
     dependsOn: 2
   - taskType: "reportGeneration"
     stepNumber: 4
+    dependsOn: 3

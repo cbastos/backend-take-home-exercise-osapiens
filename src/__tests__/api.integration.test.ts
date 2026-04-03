@@ -11,7 +11,7 @@ import { TaskStatus } from "../workers/taskRunner";
 
 const app = createApp();
 
-jest.setTimeout(20000);
+jest.setTimeout(60000);
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -257,7 +257,9 @@ describe("API integration tests", () => {
     expect(output.areaSquareMeters).toBeGreaterThan(0);
   });
 
-  it("POST /analysis persists reportGeneration output in database on success", async () => {
+  it(
+    "POST /analysis persists reportGeneration output in database on success",
+    async () => {
     const response = await request(app)
       .post("/analysis")
       .send({
@@ -287,6 +289,7 @@ describe("API integration tests", () => {
     const reportTask = await waitForTaskByTypeToFinish(
       response.body.workflowId,
       "reportGeneration",
+      45000,
     );
     expect(reportTask.status).toBe(TaskStatus.Completed);
 
@@ -306,7 +309,9 @@ describe("API integration tests", () => {
     expect(reportOutput.workflowId).toBe(response.body.workflowId);
     expect(reportOutput.tasks).toHaveLength(3);
     expect(reportOutput.finalReport).toBe("Aggregated data and results");
-  });
+    },
+    60000,
+  );
 
   it("POST /analysis creates chained dependencies between tasks", async () => {
     const response = await request(app)
@@ -388,4 +393,142 @@ describe("API integration tests", () => {
     expect(tasksByType.get("analysis")?.status).toBe(TaskStatus.Failed);
     expect(tasksByType.get("notification")?.status).toBe(TaskStatus.Failed);
   });
+
+  test.each([
+    ["dependencyChain"],
+    ["fullPipeline"],
+  ])(
+    "POST /analysis executes a random batch (2-10) in parallel for %s",
+    async (workflowName) => {
+      const workflowCount = Math.floor(Math.random() * 9) + 2; // 2..10
+      const payload = {
+        workflowName,
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-63.624885020050996, -10.311050368263523],
+                [-63.624885020050996, -10.367865108370523],
+                [-63.61278302732815, -10.367865108370523],
+                [-63.61278302732815, -10.311050368263523],
+                [-63.624885020050996, -10.311050368263523],
+              ],
+            ],
+          },
+          properties: {},
+        },
+      };
+
+      const responses = await Promise.all(
+        Array.from({ length: workflowCount }, (_, index) =>
+          request(app)
+            .post("/analysis")
+            .send({
+              clientId: `client-parallel-${workflowName}-${index + 1}`,
+              ...payload,
+            }),
+        ),
+      );
+
+      expect(responses.every((response) => response.status === 202)).toBe(true);
+
+      const workflowIds = responses.map((response) => response.body.workflowId as string);
+      const workflowRepository = AppDataSource.getRepository(Workflow);
+      const seenCompletedTaskIds = new Set<string>();
+      const completionSequence: Array<{ workflowId: string; taskId: string; stepNumber: number }> =
+        [];
+      const start = Date.now();
+
+      let allCompleted = false;
+      let allTerminal = false;
+      while (Date.now() - start < 30000) {
+        const workflows = await Promise.all(
+          workflowIds.map((workflowId) =>
+            workflowRepository.findOne({
+              where: { workflowId },
+              relations: ["tasks"],
+            }),
+          ),
+        );
+
+        for (const workflow of workflows) {
+          if (!workflow) {
+            continue;
+          }
+
+          const completedTasks = workflow.tasks
+            .filter((task) => task.status === TaskStatus.Completed)
+            .sort((left, right) => left.stepNumber - right.stepNumber);
+
+          for (const completedTask of completedTasks) {
+            if (!seenCompletedTaskIds.has(completedTask.taskId)) {
+              seenCompletedTaskIds.add(completedTask.taskId);
+              completionSequence.push({
+                workflowId: workflow.workflowId,
+                taskId: completedTask.taskId,
+                stepNumber: completedTask.stepNumber,
+              });
+            }
+          }
+        }
+
+        allCompleted = workflows.every(
+          (workflow) => workflow?.status === WorkflowStatus.Completed,
+        );
+        allTerminal = workflows.every(
+          (workflow) =>
+            workflow?.status === WorkflowStatus.Completed ||
+            workflow?.status === WorkflowStatus.Failed,
+        );
+        if (allCompleted) {
+          break;
+        }
+        if (allTerminal) {
+          break;
+        }
+
+        await sleep(100);
+      }
+
+      if (!allCompleted) {
+        // Give each workflow a final chance to reach terminal state.
+        await Promise.all(
+          workflowIds.map((workflowId) => waitForWorkflowToFinish(workflowId, 15000)),
+        );
+      }
+
+      const finalWorkflows = await Promise.all(
+        workflowIds.map((workflowId) =>
+          workflowRepository.findOne({
+            where: { workflowId },
+            relations: ["tasks"],
+          }),
+        ),
+      );
+
+      expect(
+        finalWorkflows.every((workflow) => workflow?.status === WorkflowStatus.Completed),
+      ).toBe(true);
+      expect(
+        finalWorkflows.every((workflow) =>
+          workflow?.tasks.every((task) => task.status === TaskStatus.Completed),
+        ),
+      ).toBe(true);
+
+      expect(completionSequence.length).toBeGreaterThanOrEqual(2);
+      const uniqueWorkflowIdsInCompletion = new Set(
+        completionSequence.map((entry) => entry.workflowId),
+      );
+      expect(uniqueWorkflowIdsInCompletion.size).toBeGreaterThan(1);
+
+      const hasWorkflowSwitch = completionSequence.some(
+        (entry, index) =>
+          index > 0 && entry.workflowId !== completionSequence[index - 1].workflowId,
+      );
+      expect(hasWorkflowSwitch).toBe(true);
+    },
+    60000,
+  );
 });

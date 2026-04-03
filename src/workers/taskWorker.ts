@@ -50,6 +50,9 @@ export async function taskWorker(options: TaskWorkerOptions = {}) {
         );
         console.error(error);
       }
+
+      // A task was handled; check next queued task immediately.
+      continue;
     }
 
     // Wait before checking for the next task again
