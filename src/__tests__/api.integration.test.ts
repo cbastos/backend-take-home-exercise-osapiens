@@ -141,7 +141,7 @@ describe("API integration tests", () => {
     expect(response.body.workflowId).toEqual(expect.any(String));
     const workflow = await waitForWorkflowToFinish(response.body.workflowId);
     expect(workflow.status).toBe(WorkflowStatus.Completed);
-    expect(workflow.tasks).toHaveLength(3);
+    expect(workflow.tasks).toHaveLength(4);
     expect(
       workflow.tasks.every((task) => task.status === TaskStatus.Completed),
     ).toBe(true);
@@ -150,7 +150,7 @@ describe("API integration tests", () => {
       .createQueryBuilder("result")
       .where("result.taskId IN (:...taskIds)", { taskIds })
       .getMany();
-    expect(results).toHaveLength(3);
+    expect(results).toHaveLength(4);
     expect(results.every((result) => result.data !== null)).toBe(true);
     const polygonTask = workflow.tasks.find(
       (task) => task.taskType === "polygonArea",
@@ -237,5 +237,96 @@ describe("API integration tests", () => {
     };
     expect(output.areaSquareMeters).toEqual(expect.any(Number));
     expect(output.areaSquareMeters).toBeGreaterThan(0);
+  });
+
+  it("POST /analysis persists reportGeneration output in database on success", async () => {
+    const response = await request(app)
+      .post("/analysis")
+      .send({
+        clientId: "client-test-report-success",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-63.624885020050996, -10.311050368263523],
+                [-63.624885020050996, -10.367865108370523],
+                [-63.61278302732815, -10.367865108370523],
+                [-63.61278302732815, -10.311050368263523],
+                [-63.624885020050996, -10.311050368263523],
+              ],
+            ],
+          },
+          properties: {},
+        },
+      });
+
+    expect(response.status).toBe(202);
+    expect(response.body.workflowId).toEqual(expect.any(String));
+
+    const reportTask = await waitForTaskByTypeToFinish(
+      response.body.workflowId,
+      "reportGeneration",
+    );
+    expect(reportTask.status).toBe(TaskStatus.Completed);
+
+    const persistedReport = await AppDataSource.getRepository(Result).findOne({
+      where: { taskId: reportTask.taskId },
+    });
+
+    expect(persistedReport).toBeDefined();
+    expect(persistedReport?.data).not.toBeNull();
+
+    const reportOutput = JSON.parse(persistedReport!.data as string) as {
+      workflowId: string;
+      tasks: Array<{ taskId: string; type: string; status: string; output?: unknown }>;
+      finalReport: string;
+    };
+
+    expect(reportOutput.workflowId).toBe(response.body.workflowId);
+    expect(reportOutput.tasks).toHaveLength(3);
+    expect(reportOutput.finalReport).toBe("Aggregated data and results");
+  });
+
+  it("POST /analysis includes error information in report when a task fails", async () => {
+    const response = await request(app)
+      .post("/analysis")
+      .send({
+        clientId: "client-test-report-failed-task",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: [-63.624885020050996, -10.311050368263523],
+          },
+          properties: {},
+        },
+      });
+
+    expect(response.status).toBe(202);
+    expect(response.body.workflowId).toEqual(expect.any(String));
+
+    const reportTask = await waitForTaskByTypeToFinish(
+      response.body.workflowId,
+      "reportGeneration",
+    );
+    expect(reportTask.status).toBe(TaskStatus.Completed);
+
+    const persistedReport = await AppDataSource.getRepository(Result).findOne({
+      where: { taskId: reportTask.taskId },
+    });
+
+    expect(persistedReport).toBeDefined();
+    expect(persistedReport?.data).not.toBeNull();
+
+    const reportOutput = JSON.parse(persistedReport!.data as string) as {
+      tasks: Array<{ type: string; status: string; error?: string }>;
+    };
+
+    const polygonEntry = reportOutput.tasks.find((entry) => entry.type === "polygonArea");
+    expect(polygonEntry).toBeDefined();
+    expect(polygonEntry?.status).toBe(TaskStatus.Failed);
+    expect(polygonEntry?.error).toBe("Task failed");
   });
 });

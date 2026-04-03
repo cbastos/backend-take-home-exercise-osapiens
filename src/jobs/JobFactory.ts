@@ -2,11 +2,13 @@ import { Job } from './Job';
 import { DataAnalysisJob } from './DataAnalysisJob';
 import { EmailNotificationJob } from './EmailNotificationJob';
 import { PolygonAreaJob } from './PolygonAreaJob';
+import { ReportGenerationJob } from './ReportGenerationJob';
 
 const jobMap: Record<string, () => Job> = {
     'polygonArea': () => new PolygonAreaJob(),
     'analysis': () => new DataAnalysisJob(),
     'notification': () => new EmailNotificationJob(),
+    'reportGeneration': () => new ReportGenerationJob(),
 };
 
 export function getJobForTaskType(taskType: string): Job {
