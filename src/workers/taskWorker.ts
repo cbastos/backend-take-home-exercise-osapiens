@@ -2,11 +2,18 @@ import {AppDataSource} from '../data-source';
 import {Task} from '../models/Task';
 import {TaskRunner, TaskStatus} from './taskRunner';
 
-export async function taskWorker() {
+interface TaskWorkerOptions {
+    pollIntervalMs?: number;
+    shouldContinue?: () => boolean;
+}
+
+export async function taskWorker(options: TaskWorkerOptions = {}) {
+    const pollIntervalMs = options.pollIntervalMs ?? 5000;
+    const shouldContinue = options.shouldContinue ?? (() => true);
     const taskRepository = AppDataSource.getRepository(Task);
     const taskRunner = new TaskRunner(taskRepository);
 
-    while (true) {
+    while (shouldContinue()) {
         const task = await taskRepository.findOne({
             where: { status: TaskStatus.Queued },
             relations: ['workflow'] // Ensure workflow is loaded
@@ -23,6 +30,6 @@ export async function taskWorker() {
         }
 
         // Wait before checking for the next task again
-        await new Promise(resolve => setTimeout(resolve, 5000));
+        await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
     }
 }
