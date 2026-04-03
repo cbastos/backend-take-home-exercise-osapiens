@@ -332,3 +332,83 @@ Implement an API endpoint to retrieve the final results of a completed workflow.
   - Document the API endpoints with request and response examples.
 
 ---
+
+## Testing the New Features
+
+### 1. Run integration tests
+
+```bash
+npm test
+```
+
+### 2. Start the API locally
+
+```bash
+npm start
+```
+
+### 3. Create workflows by scenario
+
+The `POST /analysis` endpoint supports a `workflowName` parameter:
+
+- `polygonOnly`
+- `dependencyChain`
+- `fullPipeline`
+
+Example request:
+
+```bash
+curl -X POST http://localhost:3000/analysis \
+  -H "Content-Type: application/json" \
+  -d '{
+    "clientId": "client-docs-1",
+    "workflowName": "fullPipeline",
+    "geoJson": {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-63.624885020050996, -10.311050368263523],
+          [-63.624885020050996, -10.367865108370523],
+          [-63.61278302732815, -10.367865108370523],
+          [-63.61278302732815, -10.311050368263523],
+          [-63.624885020050996, -10.311050368263523]
+        ]]
+      },
+      "properties": {}
+    }
+  }'
+```
+
+### 4. Check workflow status
+
+```bash
+curl http://localhost:3000/workflow/<workflowId>/status
+```
+
+Expected shape:
+
+```json
+{
+  "workflowId": "<workflowId>",
+  "status": "completed",
+  "completedTasks": 4,
+  "totalTasks": 4
+}
+```
+
+### 5. Get workflow results
+
+```bash
+curl http://localhost:3000/workflow/<workflowId>/results
+```
+
+- Returns `200` if workflow is `completed`
+- Returns `400` if workflow is not completed
+- Returns `404` if workflow does not exist
+
+## API Specification (OpenAPI)
+
+The API is documented in OpenAPI format at:
+
+- `docs/openapi.yaml`

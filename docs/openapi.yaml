@@ -1,0 +1,174 @@
+openapi: 3.0.3
+info:
+  title: Backend Coding Challenge API
+  version: 1.0.0
+  description: |
+    API for workflow creation, status tracking, and final results retrieval.
+servers:
+  - url: http://localhost:3000
+paths:
+  /analysis:
+    post:
+      summary: Create a workflow and queue its tasks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkflowRequest'
+      responses:
+        '202':
+          description: Workflow created and queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateWorkflowResponse'
+        '400':
+          description: Invalid workflowName
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Failed to create workflow
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /workflow/{id}/status:
+    get:
+      summary: Get workflow status and task counters
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workflow status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowStatusResponse'
+        '404':
+          description: Workflow not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /workflow/{id}/results:
+    get:
+      summary: Get workflow final results
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workflow results retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowResultsResponse'
+        '400':
+          description: Workflow is not completed yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Workflow not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    CreateWorkflowRequest:
+      type: object
+      required:
+        - clientId
+        - geoJson
+      properties:
+        clientId:
+          type: string
+        workflowName:
+          type: string
+          enum:
+            - polygonOnly
+            - dependencyChain
+            - fullPipeline
+          default: fullPipeline
+        geoJson:
+          type: object
+          description: GeoJSON payload used by jobs
+          additionalProperties: true
+
+    CreateWorkflowResponse:
+      type: object
+      required:
+        - workflowId
+        - message
+      properties:
+        workflowId:
+          type: string
+        message:
+          type: string
+
+    WorkflowStatusResponse:
+      type: object
+      required:
+        - workflowId
+        - status
+        - completedTasks
+        - totalTasks
+      properties:
+        workflowId:
+          type: string
+        status:
+          type: string
+          enum:
+            - initial
+            - in_progress
+            - completed
+            - failed
+        completedTasks:
+          type: integer
+          minimum: 0
+        totalTasks:
+          type: integer
+          minimum: 0
+
+    WorkflowResultsResponse:
+      type: object
+      required:
+        - workflowId
+        - status
+        - finalResult
+      properties:
+        workflowId:
+          type: string
+        status:
+          type: string
+          enum:
+            - completed
+        finalResult:
+          description: Serialized aggregated workflow result
+          oneOf:
+            - type: string
+            - type: object
+              additionalProperties: true
+
+    ErrorResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
