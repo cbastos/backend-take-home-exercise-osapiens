@@ -34,7 +34,7 @@ function toPolygonFeature(geoJson: unknown): PolygonLikeFeature {
 }
 
 export class PolygonAreaJob implements Job {
-  async run(task: Task): Promise<{ areaSquareMeters: number }> {
+  async run(task: Task, _dependencyOutput?: unknown): Promise<{ areaSquareMeters: number }> {
     console.log(`Calculating polygon area for task ${task.taskId}...`);
 
     let parsedGeoJson: unknown;

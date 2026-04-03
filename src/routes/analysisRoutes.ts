@@ -5,10 +5,20 @@ import path from 'path';
 
 const router = Router();
 const workflowFactory = new WorkflowFactory(AppDataSource);
+const workflowFiles: Record<string, string> = {
+    fullPipeline: path.join(__dirname, '../workflows/full_pipeline.yml'),
+    dependencyChain: path.join(__dirname, '../workflows/dependency_chain.yml'),
+    polygonOnly: path.join(__dirname, '../workflows/polygon_only.yml'),
+};
 
 router.post('/', async (req, res) => {
-    const { clientId, geoJson } = req.body;
-    const workflowFile = path.join(__dirname, '../workflows/example_workflow.yml');
+    const { clientId, geoJson, workflowName = 'fullPipeline' } = req.body;
+    const workflowFile = workflowFiles[workflowName];
+
+    if (!workflowFile) {
+        res.status(400).json({ message: `Unknown workflowName: ${workflowName}` });
+        return;
+    }
 
     try {
         const workflow = await workflowFactory.createWorkflowFromYAML(workflowFile, clientId, JSON.stringify(geoJson));

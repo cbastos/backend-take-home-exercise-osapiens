@@ -20,29 +20,22 @@ export async function taskWorker(options: TaskWorkerOptions = {}) {
       order: { stepNumber: "ASC" },
     });
 
-    let task: Task | null = null;
-
+    let task: Task | undefined;
     for (const queuedTask of queuedTasks) {
-      if (queuedTask.taskType !== "reportGeneration") {
+      if (!queuedTask.dependencyTaskId) {
         task = queuedTask;
         break;
       }
 
-      const previousTasks = await taskRepository.find({
-        where: { workflow: { workflowId: queuedTask.workflow.workflowId } },
+      const dependencyTask = await taskRepository.findOne({
+        where: { taskId: queuedTask.dependencyTaskId },
       });
 
-      const allPreviousTasksFinished = previousTasks
-        .filter(
-          (previousTask) => previousTask.stepNumber < queuedTask.stepNumber,
-        )
-        .every(
-          (previousTask) =>
-            previousTask.status === TaskStatus.Completed ||
-            previousTask.status === TaskStatus.Failed,
-        );
-
-      if (allPreviousTasksFinished) {
+      if (
+        !dependencyTask ||
+        dependencyTask.status === TaskStatus.Completed ||
+        dependencyTask.status === TaskStatus.Failed
+      ) {
         task = queuedTask;
         break;
       }

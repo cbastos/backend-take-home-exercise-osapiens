@@ -1,0 +1,4 @@
+name: "polygon_only"
+steps:
+  - taskType: "polygonArea"
+    stepNumber: 1

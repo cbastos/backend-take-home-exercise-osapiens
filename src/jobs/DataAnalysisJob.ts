@@ -5,7 +5,7 @@ import { Feature, Polygon } from 'geojson';
 import countryMapping from '../data/world_data.json';
 
 export class DataAnalysisJob implements Job {
-    async run(task: Task): Promise<string> {
+    async run(task: Task, _dependencyOutput?: unknown): Promise<string> {
         console.log(`Running data analysis for task ${task.taskId}...`);
 
         const inputGeometry: Feature<Polygon> = JSON.parse(task.geoJson);

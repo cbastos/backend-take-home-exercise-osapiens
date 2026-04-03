@@ -15,6 +15,7 @@ export enum WorkflowStatus {
 interface WorkflowStep {
     taskType: string;
     stepNumber: number;
+    dependsOn?: number;
 }
 
 interface WorkflowDefinition {
@@ -44,7 +45,10 @@ export class WorkflowFactory {
 
         const savedWorkflow = await workflowRepository.save(workflow);
 
-        const tasks: Task[] = workflowDef.steps.map(step => {
+        const sortedSteps = [...workflowDef.steps].sort((a, b) => a.stepNumber - b.stepNumber);
+        const tasksByStepNumber = new Map<number, Task>();
+
+        for (const step of sortedSteps) {
             const task = new Task();
             task.clientId = clientId;
             task.geoJson = geoJson;
@@ -52,10 +56,18 @@ export class WorkflowFactory {
             task.taskType = step.taskType;
             task.stepNumber = step.stepNumber;
             task.workflow = savedWorkflow;
-            return task;
-        });
 
-        await taskRepository.save(tasks);
+            if (step.dependsOn !== undefined) {
+                const dependencyTask = tasksByStepNumber.get(step.dependsOn);
+                if (!dependencyTask) {
+                    throw new Error(`Dependency step ${step.dependsOn} not found for step ${step.stepNumber}`);
+                }
+                task.dependency = dependencyTask;
+            }
+
+            const savedTask = await taskRepository.save(task);
+            tasksByStepNumber.set(step.stepNumber, savedTask);
+        }
 
         return savedWorkflow;
     }

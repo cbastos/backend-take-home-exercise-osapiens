@@ -119,6 +119,7 @@ describe("API integration tests", () => {
       .post("/analysis")
       .send({
         clientId: "client-test-1",
+        workflowName: "fullPipeline",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -139,20 +140,32 @@ describe("API integration tests", () => {
 
     expect(response.status).toBe(202);
     expect(response.body.workflowId).toEqual(expect.any(String));
-    const workflow = await waitForWorkflowToFinish(response.body.workflowId);
-    expect(workflow.status).toBe(WorkflowStatus.Completed);
-    expect(workflow.tasks).toHaveLength(4);
+
+    await waitForTaskByTypeToFinish(response.body.workflowId, "polygonArea", 18000);
+    await waitForTaskByTypeToFinish(response.body.workflowId, "analysis", 18000);
+    await waitForTaskByTypeToFinish(response.body.workflowId, "notification", 18000);
+    await waitForTaskByTypeToFinish(response.body.workflowId, "reportGeneration", 18000);
+
+    const workflowRepository = AppDataSource.getRepository(Workflow);
+    const workflow = await workflowRepository.findOne({
+      where: { workflowId: response.body.workflowId },
+      relations: ["tasks"],
+    });
+
+    expect(workflow).toBeDefined();
+    expect(workflow!.status).toBe(WorkflowStatus.Completed);
+    expect(workflow!.tasks).toHaveLength(4);
     expect(
-      workflow.tasks.every((task) => task.status === TaskStatus.Completed),
+      workflow!.tasks.every((task) => task.status === TaskStatus.Completed),
     ).toBe(true);
-    const taskIds = workflow.tasks.map((task) => task.taskId);
+    const taskIds = workflow!.tasks.map((task) => task.taskId);
     const results = await AppDataSource.getRepository(Result)
       .createQueryBuilder("result")
       .where("result.taskId IN (:...taskIds)", { taskIds })
       .getMany();
     expect(results).toHaveLength(4);
     expect(results.every((result) => result.data !== null)).toBe(true);
-    const polygonTask = workflow.tasks.find(
+    const polygonTask = workflow!.tasks.find(
       (task) => task.taskType === "polygonArea",
     );
     expect(polygonTask).toBeDefined();
@@ -173,6 +186,7 @@ describe("API integration tests", () => {
       .post("/analysis")
       .send({
         clientId: "client-test-invalid-polygon",
+        workflowName: "dependencyChain",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -197,6 +211,7 @@ describe("API integration tests", () => {
       .post("/analysis")
       .send({
         clientId: "client-test-polygon-output-db",
+        workflowName: "polygonOnly",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -217,6 +232,9 @@ describe("API integration tests", () => {
 
     expect(response.status).toBe(202);
     expect(response.body.workflowId).toEqual(expect.any(String));
+
+    const workflow = await waitForWorkflowToFinish(response.body.workflowId);
+    expect(workflow.tasks).toHaveLength(1);
 
     const polygonTask = await waitForTaskByTypeToFinish(
       response.body.workflowId,
@@ -244,6 +262,7 @@ describe("API integration tests", () => {
       .post("/analysis")
       .send({
         clientId: "client-test-report-success",
+        workflowName: "fullPipeline",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -289,11 +308,56 @@ describe("API integration tests", () => {
     expect(reportOutput.finalReport).toBe("Aggregated data and results");
   });
 
-  it("POST /analysis includes error information in report when a task fails", async () => {
+  it("POST /analysis creates chained dependencies between tasks", async () => {
+    const response = await request(app)
+      .post("/analysis")
+      .send({
+        clientId: "client-test-dependency-chain",
+        workflowName: "dependencyChain",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-63.624885020050996, -10.311050368263523],
+                [-63.624885020050996, -10.367865108370523],
+                [-63.61278302732815, -10.367865108370523],
+                [-63.61278302732815, -10.311050368263523],
+                [-63.624885020050996, -10.311050368263523],
+              ],
+            ],
+          },
+          properties: {},
+        },
+      });
+
+    expect(response.status).toBe(202);
+    expect(response.body.workflowId).toEqual(expect.any(String));
+
+    await waitForTaskByTypeToFinish(response.body.workflowId, "notification");
+    const workflowRepository = AppDataSource.getRepository(Workflow);
+    const workflow = await workflowRepository.findOne({
+      where: { workflowId: response.body.workflowId },
+      relations: ["tasks"],
+    });
+    expect(workflow).toBeDefined();
+    const orderedTasks = [...workflow!.tasks].sort(
+      (left, right) => left.stepNumber - right.stepNumber,
+    );
+
+    expect(orderedTasks[0].dependencyTaskId ?? null).toBeNull();
+    expect(orderedTasks[1].dependencyTaskId).toBe(orderedTasks[0].taskId);
+    expect(orderedTasks[2].dependencyTaskId).toBe(orderedTasks[1].taskId);
+    expect(orderedTasks).toHaveLength(3);
+  });
+
+  it("POST /analysis marks dependent tasks as failed when dependency fails", async () => {
     const response = await request(app)
       .post("/analysis")
       .send({
         clientId: "client-test-report-failed-task",
+        workflowName: "dependencyChain",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -307,26 +371,21 @@ describe("API integration tests", () => {
     expect(response.status).toBe(202);
     expect(response.body.workflowId).toEqual(expect.any(String));
 
-    const reportTask = await waitForTaskByTypeToFinish(
-      response.body.workflowId,
-      "reportGeneration",
-    );
-    expect(reportTask.status).toBe(TaskStatus.Completed);
+    await waitForTaskByTypeToFinish(response.body.workflowId, "notification");
 
-    const persistedReport = await AppDataSource.getRepository(Result).findOne({
-      where: { taskId: reportTask.taskId },
+    const workflowRepository = AppDataSource.getRepository(Workflow);
+    const workflow = await workflowRepository.findOne({
+      where: { workflowId: response.body.workflowId },
+      relations: ["tasks"],
     });
 
-    expect(persistedReport).toBeDefined();
-    expect(persistedReport?.data).not.toBeNull();
+    expect(workflow).toBeDefined();
+    const tasksByType = new Map(
+      workflow!.tasks.map((workflowTask) => [workflowTask.taskType, workflowTask]),
+    );
 
-    const reportOutput = JSON.parse(persistedReport!.data as string) as {
-      tasks: Array<{ type: string; status: string; error?: string }>;
-    };
-
-    const polygonEntry = reportOutput.tasks.find((entry) => entry.type === "polygonArea");
-    expect(polygonEntry).toBeDefined();
-    expect(polygonEntry?.status).toBe(TaskStatus.Failed);
-    expect(polygonEntry?.error).toBe("Task failed");
+    expect(tasksByType.get("polygonArea")?.status).toBe(TaskStatus.Failed);
+    expect(tasksByType.get("analysis")?.status).toBe(TaskStatus.Failed);
+    expect(tasksByType.get("notification")?.status).toBe(TaskStatus.Failed);
   });
 });

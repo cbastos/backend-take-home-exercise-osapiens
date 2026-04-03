@@ -14,7 +14,7 @@ interface ReportTaskEntry {
 }
 
 export class ReportGenerationJob implements Job {
-  async run(task: Task): Promise<{
+  async run(task: Task, _dependencyOutput?: unknown): Promise<{
     workflowId: string;
     tasks: ReportTaskEntry[];
     finalReport: string;
