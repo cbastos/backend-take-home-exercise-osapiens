@@ -115,12 +115,79 @@ describe("API integration tests", () => {
     expect(response.text).toContain("Backend Coding Challenge");
   });
 
-  it("GET /workflow/:id/status returns counts for a completed workflow", async () => {
+  it("POST /api/v1/workflows creates a workflow and returns Location header", async () => {
+    const response = await request(app).post("/api/v1/workflows").send({
+      clientId: "client-openapi-create",
+      type: "polygonOnly",
+      geoJson: {
+        type: "Feature",
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [-63.624885020050996, -10.311050368263523],
+              [-63.624885020050996, -10.367865108370523],
+              [-63.61278302732815, -10.367865108370523],
+              [-63.61278302732815, -10.311050368263523],
+              [-63.624885020050996, -10.311050368263523],
+            ],
+          ],
+        },
+        properties: {},
+      },
+    });
+
+    expect(response.status).toBe(202);
+    expect(response.body.workflowId).toEqual(expect.any(String));
+    expect(response.headers.location).toBe(
+      `/api/v1/workflows/${response.body.workflowId}`,
+    );
+  });
+
+  it("GET /api/v1/workflows/:id returns workflow status, progress and result", async () => {
+    const createResponse = await request(app).post("/api/v1/workflows").send({
+      clientId: "client-openapi-get",
+      type: "polygonOnly",
+      geoJson: {
+        type: "Feature",
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [-63.624885020050996, -10.311050368263523],
+              [-63.624885020050996, -10.367865108370523],
+              [-63.61278302732815, -10.367865108370523],
+              [-63.61278302732815, -10.311050368263523],
+              [-63.624885020050996, -10.311050368263523],
+            ],
+          ],
+        },
+        properties: {},
+      },
+    });
+    expect(createResponse.status).toBe(202);
+
+    await waitForWorkflowToFinish(createResponse.body.workflowId, 30000);
+
+    const response = await request(app).get(
+      `/api/v1/workflows/${createResponse.body.workflowId}`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.workflowId).toBe(createResponse.body.workflowId);
+    expect(response.body.status).toBe(WorkflowStatus.Completed);
+    expect(response.body.completedTasks).toBe(1);
+    expect(response.body.totalTasks).toBe(1);
+    expect(response.body.result).not.toBeNull();
+    expect(response.body.error).toBeNull();
+  });
+
+  it("GET /api/v1/workflows/:id returns counts for a completed workflow", async () => {
     const createResponse = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-status-completed",
-        workflowName: "polygonOnly",
+        type: "polygonOnly",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -147,7 +214,7 @@ describe("API integration tests", () => {
     expect(workflow.status).toBe(WorkflowStatus.Completed);
 
     const statusResponse = await request(app).get(
-      `/workflow/${createResponse.body.workflowId}/status`,
+      `/api/v1/workflows/${createResponse.body.workflowId}`,
     );
 
     expect(statusResponse.status).toBe(200);
@@ -156,15 +223,17 @@ describe("API integration tests", () => {
       status: WorkflowStatus.Completed,
       completedTasks: 1,
       totalTasks: 1,
+      result: expect.any(Object),
+      error: null,
     });
   });
 
-  it("GET /workflow/:id/status returns counts for a failed workflow", async () => {
+  it("GET /api/v1/workflows/:id returns counts for a failed workflow", async () => {
     const createResponse = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-status-failed",
-        workflowName: "dependencyChain",
+        type: "dependencyChain",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -183,7 +252,7 @@ describe("API integration tests", () => {
     expect(workflow.status).toBe(WorkflowStatus.Failed);
 
     const statusResponse = await request(app).get(
-      `/workflow/${createResponse.body.workflowId}/status`,
+      `/api/v1/workflows/${createResponse.body.workflowId}`,
     );
 
     expect(statusResponse.status).toBe(200);
@@ -191,23 +260,25 @@ describe("API integration tests", () => {
     expect(statusResponse.body.status).toBe(WorkflowStatus.Failed);
     expect(statusResponse.body.completedTasks).toBe(0);
     expect(statusResponse.body.totalTasks).toBe(3);
+    expect(statusResponse.body.result).toBeNull();
+    expect(statusResponse.body.error).toEqual(expect.any(String));
   });
 
-  it("GET /workflow/:id/status returns 404 for unknown workflow", async () => {
+  it("GET /api/v1/workflows/:id returns 404 for unknown workflow", async () => {
     const response = await request(app).get(
-      "/workflow/00000000-0000-0000-0000-000000000000/status",
+      "/api/v1/workflows/00000000-0000-0000-0000-000000000000",
     );
 
     expect(response.status).toBe(404);
     expect(response.body.message).toBe("Workflow not found");
   });
 
-  it("GET /workflow/:id/results returns finalResult for completed workflow", async () => {
+  it("GET /api/v1/workflows/:id returns result for completed workflow", async () => {
     const createResponse = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-results-completed",
-        workflowName: "fullPipeline",
+        type: "fullPipeline",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -234,7 +305,7 @@ describe("API integration tests", () => {
     expect(workflow.status).toBe(WorkflowStatus.Completed);
 
     const resultsResponse = await request(app).get(
-      `/workflow/${createResponse.body.workflowId}/results`,
+      `/api/v1/workflows/${createResponse.body.workflowId}`,
     );
 
     expect(resultsResponse.status).toBe(200);
@@ -242,15 +313,16 @@ describe("API integration tests", () => {
       createResponse.body.workflowId,
     );
     expect(resultsResponse.body.status).toBe(WorkflowStatus.Completed);
-    expect(resultsResponse.body.finalResult).toEqual(expect.any(String));
+    expect(resultsResponse.body.result).toEqual(expect.any(Object));
+    expect(resultsResponse.body.error).toBeNull();
   });
 
-  it("GET /workflow/:id/results returns 400 when workflow is not completed", async () => {
+  it("GET /api/v1/workflows/:id returns failed state when workflow is not completed successfully", async () => {
     const createResponse = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-results-not-completed",
-        workflowName: "dependencyChain",
+        type: "dependencyChain",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -269,28 +341,30 @@ describe("API integration tests", () => {
     expect(workflow.status).toBe(WorkflowStatus.Failed);
 
     const resultsResponse = await request(app).get(
-      `/workflow/${createResponse.body.workflowId}/results`,
+      `/api/v1/workflows/${createResponse.body.workflowId}`,
     );
 
-    expect(resultsResponse.status).toBe(400);
-    expect(resultsResponse.body.message).toBe("Workflow is not completed yet");
+    expect(resultsResponse.status).toBe(200);
+    expect(resultsResponse.body.status).toBe(WorkflowStatus.Failed);
+    expect(resultsResponse.body.result).toBeNull();
+    expect(resultsResponse.body.error).toEqual(expect.any(String));
   });
 
-  it("GET /workflow/:id/results returns 404 for unknown workflow", async () => {
+  it("GET /api/v1/workflows/:id returns 404 for unknown workflow in result retrieval", async () => {
     const response = await request(app).get(
-      "/workflow/00000000-0000-0000-0000-000000000000/results",
+      "/api/v1/workflows/00000000-0000-0000-0000-000000000000",
     );
 
     expect(response.status).toBe(404);
     expect(response.body.message).toBe("Workflow not found");
   });
 
-  it("POST /analysis creates and completes a workflow with results", async () => {
+  it("POST /api/v1/workflows creates and completes a workflow with results", async () => {
     const response = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-test-1",
-        workflowName: "fullPipeline",
+        type: "fullPipeline",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -368,12 +442,12 @@ describe("API integration tests", () => {
     expect(polygonOutput.areaSquareMeters).toBeGreaterThan(0);
   });
 
-  it("POST /analysis marks polygonArea task as failed for invalid polygon GeoJSON", async () => {
+  it("POST /api/v1/workflows marks polygonArea task as failed for invalid polygon GeoJSON", async () => {
     const response = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-test-invalid-polygon",
-        workflowName: "dependencyChain",
+        type: "dependencyChain",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -393,12 +467,12 @@ describe("API integration tests", () => {
     expect(polygonTask.status).toBe(TaskStatus.Failed);
   });
 
-  it("POST /analysis persists polygonArea output in database on success", async () => {
+  it("POST /api/v1/workflows persists polygonArea output in database on success", async () => {
     const response = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-test-polygon-output-db",
-        workflowName: "polygonOnly",
+        type: "polygonOnly",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -444,12 +518,12 @@ describe("API integration tests", () => {
     expect(output.areaSquareMeters).toBeGreaterThan(0);
   });
 
-  it("POST /analysis persists reportGeneration output in database on success", async () => {
+  it("POST /api/v1/workflows persists reportGeneration output in database on success", async () => {
     const response = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-test-report-success",
-        workflowName: "fullPipeline",
+        type: "fullPipeline",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -501,12 +575,12 @@ describe("API integration tests", () => {
     expect(reportOutput.finalReport).toBe("Aggregated data and results");
   }, 60000);
 
-  it("POST /analysis creates chained dependencies between tasks", async () => {
+  it("POST /api/v1/workflows creates chained dependencies between tasks", async () => {
     const response = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-test-dependency-chain",
-        workflowName: "dependencyChain",
+        type: "dependencyChain",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -545,12 +619,12 @@ describe("API integration tests", () => {
     expect(orderedTasks).toHaveLength(3);
   });
 
-  it("POST /analysis marks dependent tasks as failed when dependency fails", async () => {
+  it("POST /api/v1/workflows marks dependent tasks as failed when dependency fails", async () => {
     const response = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-test-report-failed-task",
-        workflowName: "dependencyChain",
+        type: "dependencyChain",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -585,12 +659,12 @@ describe("API integration tests", () => {
     expect(tasksByType.get("notification")?.status).toBe(TaskStatus.Failed);
   });
 
-  it("POST /analysis saves workflow.finalResult with all task outputs on success", async () => {
+  it("POST /api/v1/workflows saves workflow.finalResult with all task outputs on success", async () => {
     const response = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-test-final-result-success",
-        workflowName: "fullPipeline",
+        type: "fullPipeline",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -639,12 +713,12 @@ describe("API integration tests", () => {
     ).toBe(true);
   });
 
-  it("POST /analysis saves workflow.finalResult including failure information", async () => {
+  it("POST /api/v1/workflows saves workflow.finalResult including failure information", async () => {
     const response = await request(app)
-      .post("/analysis")
+      .post("/api/v1/workflows")
       .send({
         clientId: "client-test-final-result-failed",
-        workflowName: "dependencyChain",
+        type: "dependencyChain",
         geoJson: {
           type: "Feature",
           geometry: {
@@ -687,11 +761,11 @@ describe("API integration tests", () => {
   });
 
   test.each([["dependencyChain"], ["fullPipeline"]])(
-    "POST /analysis executes a random batch (2-10) in parallel for %s",
-    async (workflowName: string) => {
+    "POST /api/v1/workflows executes a random batch (2-10) in parallel for %s",
+    async (type: string) => {
       const workflowCount = Math.floor(Math.random() * 9) + 2; // 2..10
       const payload = {
-        workflowName,
+        type,
         geoJson: {
           type: "Feature",
           geometry: {
@@ -713,9 +787,9 @@ describe("API integration tests", () => {
       const responses = await Promise.all(
         Array.from({ length: workflowCount }, (_, index) =>
           request(app)
-            .post("/analysis")
+            .post("/api/v1/workflows")
             .send({
-              clientId: `client-parallel-${workflowName}-${index + 1}`,
+              clientId: `client-parallel-${type}-${index + 1}`,
               ...payload,
             }),
         ),
