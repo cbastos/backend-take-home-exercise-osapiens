@@ -2,7 +2,7 @@ import { Job } from "./Job";
 import { TaskStatus } from "../taskRunner";
 import { TaskRepository } from "../../../repositories/TaskRepository";
 import { ResultRepository } from "../../../repositories/ResultRepository";
-import { TaskModel, TaskState } from "../../../repositories/models";
+import { Task, TaskState } from "../../entities";
 
 interface ReportTaskEntry {
   taskId: string;
@@ -19,7 +19,7 @@ export class ReportGenerationJob implements Job {
   ) {}
 
   async run(
-    task: TaskModel,
+    task: Task,
     _dependencyOutput?: unknown,
   ): Promise<{
     workflowId: string;

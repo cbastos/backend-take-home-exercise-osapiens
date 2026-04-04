@@ -1,11 +1,11 @@
 import { Job } from "./Job";
-import { TaskModel } from "../../../repositories/models";
+import { Task } from "../../entities";
 import booleanWithin from "@turf/boolean-within";
 import { Feature, Polygon } from "geojson";
 import countryMapping from "./world_data.json";
 
 export class DataAnalysisJob implements Job {
-  async run(task: TaskModel, _dependencyOutput?: unknown): Promise<string> {
+  async run(task: Task, _dependencyOutput?: unknown): Promise<string> {
     console.log(`Running data analysis for task ${task.taskId}...`);
 
     const inputGeometry: Feature<Polygon> = JSON.parse(task.geoJson);

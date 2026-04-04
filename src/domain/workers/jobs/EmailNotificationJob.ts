@@ -1,8 +1,8 @@
 import { Job } from "./Job";
-import { TaskModel } from "../../../repositories/models";
+import { Task } from "../../entities";
 
 export class EmailNotificationJob implements Job {
-  async run(task: TaskModel, _dependencyOutput?: unknown): Promise<void> {
+  async run(task: Task, _dependencyOutput?: unknown): Promise<void> {
     console.log(`Sending email notification for task ${task.taskId}...`);
     // Perform notification work
     await new Promise((resolve) => setTimeout(resolve, 500));

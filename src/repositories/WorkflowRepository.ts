@@ -1,13 +1,18 @@
 import { DataSource, Repository } from "typeorm";
-import { Workflow } from "./db/Workflow";
-import { TaskModel, TaskState, WorkflowModel, WorkflowState } from "./models";
-import { WorkflowStatus } from "../workflows/WorkflowFactory";
+import { Workflow as WorkflowEntity } from "./db/Workflow";
+import {
+  Task,
+  TaskState,
+  Workflow,
+  WorkflowState,
+} from "../domain/entities";
+import { WorkflowStatus } from "../domain/WorkflowFactory";
 
 function toTaskModel(
-  task: Workflow["tasks"][number],
+  task: WorkflowEntity["tasks"][number],
   workflowId: string,
-): TaskModel {
-  return new TaskModel(
+): Task {
+  return new Task(
     task.taskId,
     task.clientId,
     task.geoJson,
@@ -21,8 +26,8 @@ function toTaskModel(
   );
 }
 
-function toWorkflowModel(workflow: Workflow): WorkflowModel {
-  return new WorkflowModel(
+function toWorkflowModel(workflow: WorkflowEntity): Workflow {
+  return new Workflow(
     workflow.workflowId,
     workflow.clientId,
     workflow.status,
@@ -34,24 +39,24 @@ function toWorkflowModel(workflow: Workflow): WorkflowModel {
 }
 
 export class WorkflowRepository {
-  private readonly repository: Repository<Workflow>;
+  private readonly repository: Repository<WorkflowEntity>;
 
   constructor(dataSource: DataSource) {
-    this.repository = dataSource.getRepository(Workflow);
+    this.repository = dataSource.getRepository(WorkflowEntity);
   }
 
   async create(
     clientId: string,
     status: WorkflowState,
-  ): Promise<WorkflowModel> {
-    const workflow = new Workflow();
+  ): Promise<Workflow> {
+    const workflow = new WorkflowEntity();
     workflow.clientId = clientId;
     workflow.status = status as WorkflowStatus;
     const saved = await this.repository.save(workflow);
     return toWorkflowModel(saved);
   }
 
-  async findByIdWithTasks(workflowId: string): Promise<WorkflowModel | null> {
+  async findByIdWithTasks(workflowId: string): Promise<Workflow | null> {
     const workflow = await this.repository.findOne({
       where: { workflowId },
       relations: ["tasks"],
@@ -59,8 +64,8 @@ export class WorkflowRepository {
     return workflow ? toWorkflowModel(workflow) : null;
   }
 
-  async save(workflow: WorkflowModel): Promise<WorkflowModel> {
-    const partialWorkflow: Partial<Workflow> = {
+  async save(workflow: Workflow): Promise<Workflow> {
+    const partialWorkflow: Partial<WorkflowEntity> = {
       workflowId: workflow.workflowId,
       clientId: workflow.clientId,
       status: workflow.status as WorkflowStatus,

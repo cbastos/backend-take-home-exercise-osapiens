@@ -5,7 +5,7 @@ import { Workflow } from "./Workflow";
 
 export const AppDataSource = new DataSource({
   type: "sqlite",
-  database: "src/db/database.sqlite",
+  database: "src/repositories/db/database.sqlite",
   dropSchema: true,
   entities: [Task, Result, Workflow],
   synchronize: true,

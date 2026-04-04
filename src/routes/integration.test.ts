@@ -3,12 +3,12 @@ import request from "supertest";
 import { jest } from "@jest/globals";
 import { createApp } from "../routes";
 import { AppDataSource } from "../repositories/db/data-source";
-import { taskWorker } from "../workflows/workers/taskWorker";
+import { taskWorker } from "../domain/workers/taskWorker";
 import { Workflow } from "../repositories/db/Workflow";
 import { Task } from "../repositories/db/Task";
 import { Result } from "../repositories/db/Result";
-import { WorkflowStatus } from "../workflows/WorkflowFactory";
-import { TaskStatus } from "../workflows/workers/taskRunner";
+import { WorkflowStatus } from "../domain/WorkflowFactory";
+import { TaskStatus } from "../domain/workers/taskRunner";
 
 const app = createApp();
 

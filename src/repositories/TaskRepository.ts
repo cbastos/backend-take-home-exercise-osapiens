@@ -1,8 +1,8 @@
 import { DataSource, Repository } from "typeorm";
-import { Task } from "./db/Task";
+import { Task as TaskEntity } from "./db/Task";
 import { Workflow } from "./db/Workflow";
-import { TaskStatus } from "../workflows/workers/taskRunner";
-import { TaskModel, TaskState } from "./models";
+import { TaskStatus } from "../domain/workers/taskRunner";
+import { Task, TaskState } from "../domain/entities";
 
 interface CreateTaskInput {
   clientId: string;
@@ -14,13 +14,13 @@ interface CreateTaskInput {
   dependencyTaskId?: string | null;
 }
 
-function toTaskModel(task: Task): TaskModel {
+function toTaskModel(task: TaskEntity): Task {
   const workflowId = task.workflow?.workflowId;
   if (!workflowId) {
     throw new Error(`Task ${task.taskId} is missing workflow relation.`);
   }
 
-  return new TaskModel(
+  return new Task(
     task.taskId,
     task.clientId,
     task.geoJson,
@@ -35,14 +35,14 @@ function toTaskModel(task: Task): TaskModel {
 }
 
 export class TaskRepository {
-  private readonly repository: Repository<Task>;
+  private readonly repository: Repository<TaskEntity>;
 
   constructor(dataSource: DataSource) {
-    this.repository = dataSource.getRepository(Task);
+    this.repository = dataSource.getRepository(TaskEntity);
   }
 
-  async create(input: CreateTaskInput): Promise<TaskModel> {
-    const task = new Task();
+  async create(input: CreateTaskInput): Promise<Task> {
+    const task = new TaskEntity();
     task.clientId = input.clientId;
     task.geoJson = input.geoJson;
     task.status = input.status as TaskStatus;
@@ -51,7 +51,7 @@ export class TaskRepository {
     task.workflow = { workflowId: input.workflowId } as Workflow;
     task.dependencyTaskId = input.dependencyTaskId ?? null;
     const saved = await this.repository.save(task);
-    return new TaskModel(
+    return new Task(
       saved.taskId,
       saved.clientId,
       saved.geoJson,
@@ -65,7 +65,7 @@ export class TaskRepository {
     );
   }
 
-  async save(task: TaskModel): Promise<TaskModel> {
+  async save(task: Task): Promise<Task> {
     await this.repository.save({
       taskId: task.taskId,
       clientId: task.clientId,
@@ -85,7 +85,7 @@ export class TaskRepository {
     return reloaded;
   }
 
-  async findById(taskId: string): Promise<TaskModel | null> {
+  async findById(taskId: string): Promise<Task | null> {
     const task = await this.repository.findOne({
       where: { taskId },
       relations: ["workflow"],
@@ -93,7 +93,7 @@ export class TaskRepository {
     return task ? toTaskModel(task) : null;
   }
 
-  async findQueuedWithWorkflowOrdered(): Promise<TaskModel[]> {
+  async findQueuedWithWorkflowOrdered(): Promise<Task[]> {
     const tasks = await this.repository.find({
       where: { status: TaskStatus.Queued },
       relations: ["workflow"],
@@ -102,7 +102,7 @@ export class TaskRepository {
     return tasks.map(toTaskModel);
   }
 
-  async findByWorkflowIdOrdered(workflowId: string): Promise<TaskModel[]> {
+  async findByWorkflowIdOrdered(workflowId: string): Promise<Task[]> {
     const tasks = await this.repository.find({
       where: { workflow: { workflowId } },
       relations: ["workflow"],

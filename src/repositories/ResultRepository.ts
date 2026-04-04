@@ -1,34 +1,34 @@
 import { DataSource, In, Repository } from "typeorm";
-import { Result } from "./db/Result";
-import { ResultModel } from "./models";
+import { Result as ResultEntity } from "./db/Result";
+import { Result } from "../domain/entities";
 
-function toResultModel(result: Result): ResultModel {
-  return new ResultModel(result.resultId, result.taskId, result.data);
+function toResultModel(result: ResultEntity): Result {
+  return new Result(result.resultId, result.taskId, result.data);
 }
 
 export class ResultRepository {
-  private readonly repository: Repository<Result>;
+  private readonly repository: Repository<ResultEntity>;
 
   constructor(dataSource: DataSource) {
-    this.repository = dataSource.getRepository(Result);
+    this.repository = dataSource.getRepository(ResultEntity);
   }
 
-  async create(taskId: string, data: string): Promise<ResultModel> {
-    const result = new Result();
+  async create(taskId: string, data: string): Promise<Result> {
+    const result = new ResultEntity();
     result.taskId = taskId;
     result.data = data;
     const saved = await this.repository.save(result);
     return toResultModel(saved);
   }
 
-  async findByTaskId(taskId: string): Promise<ResultModel | null> {
+  async findByTaskId(taskId: string): Promise<Result | null> {
     const result = await this.repository.findOne({
       where: { taskId },
     });
     return result ? toResultModel(result) : null;
   }
 
-  async findByTaskIds(taskIds: string[]): Promise<ResultModel[]> {
+  async findByTaskIds(taskIds: string[]): Promise<Result[]> {
     if (taskIds.length === 0) {
       return [];
     }

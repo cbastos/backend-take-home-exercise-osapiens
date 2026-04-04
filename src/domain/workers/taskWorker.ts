@@ -1,5 +1,5 @@
 import { TaskRunner, TaskStatus } from "./taskRunner";
-import { TaskModel } from "../../repositories/models";
+import { Task } from "../entities";
 import {
   createResultRepository,
   createTaskRepository,
@@ -26,7 +26,7 @@ export async function taskWorker(options: TaskWorkerOptions = {}) {
   while (shouldContinue()) {
     const queuedTasks = await taskRepository.findQueuedWithWorkflowOrdered();
 
-    let task: TaskModel | undefined;
+    let task: Task | undefined;
     for (const queuedTask of queuedTasks) {
       if (!queuedTask.dependencyTaskId) {
         task = queuedTask;

@@ -1,6 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from "typeorm";
 import { Task } from "./Task";
-import { WorkflowStatus } from "../../workflows/WorkflowFactory";
+import { WorkflowStatus } from "../../domain/WorkflowFactory";
 
 @Entity({ name: "workflows" })
 export class Workflow {

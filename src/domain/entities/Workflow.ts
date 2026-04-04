@@ -1,10 +1,10 @@
+import { Task } from "./Task";
+
 export type WorkflowState =
   | "initial"
   | "in_progress"
   | "completed"
   | "failed";
-
-export type TaskState = "queued" | "in_progress" | "completed" | "failed";
 
 export interface WorkflowSummary {
   workflowId: string;
@@ -15,28 +15,13 @@ export interface WorkflowSummary {
   error: string | null;
 }
 
-export class TaskModel {
-  constructor(
-    public taskId: string,
-    public clientId: string,
-    public geoJson: string,
-    public status: TaskState,
-    public taskType: string,
-    public stepNumber: number,
-    public workflowId: string,
-    public progress: string | null = null,
-    public resultId: string | null = null,
-    public dependencyTaskId: string | null = null,
-  ) {}
-}
-
-export class WorkflowModel {
+export class Workflow {
   constructor(
     public workflowId: string,
     public clientId: string,
     public status: WorkflowState,
     public finalResult: string | null = null,
-    public tasks: TaskModel[] = [],
+    public tasks: Task[] = [],
   ) {}
 
   getNumberOfCompletedTasks(): number {
@@ -74,12 +59,4 @@ export class WorkflowModel {
       error: this.getExecutionError(),
     };
   }
-}
-
-export class ResultModel {
-  constructor(
-    public resultId: string,
-    public taskId: string,
-    public data: string | null,
-  ) {}
 }

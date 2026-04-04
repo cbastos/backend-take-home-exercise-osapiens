@@ -2,7 +2,7 @@ import { TaskStatus } from "./workers/taskRunner";
 import { WorkflowRepository } from "../repositories/WorkflowRepository";
 import { TaskRepository } from "../repositories/TaskRepository";
 import { WorkflowDefinition } from "../repositories/WorkflowTemplateRepository";
-import { TaskModel, WorkflowModel } from "../repositories/models";
+import { Task, Workflow } from "./entities";
 
 export enum WorkflowStatus {
   Initial = "initial",
@@ -21,17 +21,17 @@ export class WorkflowFactory {
     workflowDef: WorkflowDefinition,
     clientId: string,
     geoJson: string,
-  ): Promise<WorkflowModel> {
+  ): Promise<Workflow> {
     const savedWorkflow = await this.workflowRepository.create(
       clientId,
       WorkflowStatus.Initial,
     );
 
     const sortedSteps = workflowDef.getSortedSteps();
-    const tasksByStepNumber = new Map<number, TaskModel>();
+    const tasksByStepNumber = new Map<number, Task>();
 
     for (const step of sortedSteps) {
-      let dependencyTask: TaskModel | null | undefined;
+      let dependencyTask: Task | null | undefined;
 
       if (step.dependsOn !== undefined) {
         dependencyTask = tasksByStepNumber.get(step.dependsOn);

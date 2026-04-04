@@ -3,7 +3,7 @@ import { WorkflowStatus } from "../WorkflowFactory";
 import { TaskRepository } from "../../repositories/TaskRepository";
 import { WorkflowRepository } from "../../repositories/WorkflowRepository";
 import { ResultRepository } from "../../repositories/ResultRepository";
-import { TaskModel, WorkflowModel } from "../../repositories/models";
+import { Task, Workflow } from "../entities";
 
 export enum TaskStatus {
   Queued = "queued",
@@ -19,7 +19,7 @@ export class TaskRunner {
     private resultRepository: ResultRepository,
   ) {}
 
-  private async buildFinalResultPayload(workflow: WorkflowModel): Promise<string> {
+  private async buildFinalResultPayload(workflow: Workflow): Promise<string> {
     const taskIds = workflow.tasks.map((task) => task.taskId);
     const resultRows = await this.resultRepository.findByTaskIds(taskIds);
 
@@ -90,7 +90,7 @@ export class TaskRunner {
    * @param task - The task model that determines which job to run.
    * @throws If the job fails, it rethrows the error.
    */
-  async run(task: TaskModel): Promise<void> {
+  async run(task: Task): Promise<void> {
     let dependencyOutput: unknown = undefined;
 
     if (task.dependencyTaskId) {

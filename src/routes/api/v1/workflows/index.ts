@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { WorkflowFactory } from "../../../../workflows/WorkflowFactory";
+import { WorkflowFactory } from "../../../../domain/WorkflowFactory";
 import {
   createTaskRepository,
   createWorkflowRepository,

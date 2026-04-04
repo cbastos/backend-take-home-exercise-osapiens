@@ -6,7 +6,7 @@ import {
   JoinColumn,
 } from "typeorm";
 import { Workflow } from "./Workflow";
-import { TaskStatus } from "../../workflows/workers/taskRunner";
+import { TaskStatus } from "../../domain/workers/taskRunner";
 
 @Entity({ name: "tasks" })
 export class Task {
