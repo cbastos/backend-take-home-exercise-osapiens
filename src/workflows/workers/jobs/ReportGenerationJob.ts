@@ -1,13 +1,13 @@
 import { Job } from "./Job";
-import { Task } from "../../../db/Task";
 import { TaskStatus } from "../taskRunner";
 import { TaskRepository } from "../../../repositories/TaskRepository";
 import { ResultRepository } from "../../../repositories/ResultRepository";
+import { TaskModel, TaskState } from "../../../repositories/models";
 
 interface ReportTaskEntry {
   taskId: string;
   type: string;
-  status: TaskStatus;
+  status: TaskState;
   output?: unknown;
   error?: string;
 }
@@ -19,7 +19,7 @@ export class ReportGenerationJob implements Job {
   ) {}
 
   async run(
-    task: Task,
+    task: TaskModel,
     _dependencyOutput?: unknown,
   ): Promise<{
     workflowId: string;
@@ -27,7 +27,7 @@ export class ReportGenerationJob implements Job {
     finalReport: string;
   }> {
     const workflowTasks = await this.taskRepository.findByWorkflowIdOrdered(
-      task.workflow.workflowId,
+      task.workflowId,
     );
 
     const tasksBeforeReport = workflowTasks.filter(
@@ -66,7 +66,7 @@ export class ReportGenerationJob implements Job {
     );
 
     return {
-      workflowId: task.workflow.workflowId,
+      workflowId: task.workflowId,
       tasks: reportTasks,
       finalReport: "Aggregated data and results",
     };

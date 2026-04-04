@@ -7,7 +7,7 @@ import {
   Polygon,
 } from "geojson";
 import { Job } from "./Job";
-import { Task } from "../../../db/Task";
+import { TaskModel } from "../../../repositories/models";
 
 type PolygonLikeFeature = Feature<Polygon | MultiPolygon, GeoJsonProperties>;
 
@@ -45,7 +45,7 @@ function toPolygonFeature(geoJson: unknown): PolygonLikeFeature {
 
 export class PolygonAreaJob implements Job {
   async run(
-    task: Task,
+    task: TaskModel,
     _dependencyOutput?: unknown,
   ): Promise<{ areaSquareMeters: number }> {
     console.log(`Calculating polygon area for task ${task.taskId}...`);

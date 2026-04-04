@@ -1,9 +1,10 @@
-import { AppDataSource } from "../../db/data-source";
-import { Task } from "../../db/Task";
 import { TaskRunner, TaskStatus } from "./taskRunner";
-import { TaskRepository } from "../../repositories/TaskRepository";
-import { WorkflowRepository } from "../../repositories/WorkflowRepository";
-import { ResultRepository } from "../../repositories/ResultRepository";
+import { TaskModel } from "../../repositories/models";
+import {
+  createResultRepository,
+  createTaskRepository,
+  createWorkflowRepository,
+} from "../../repositories";
 
 interface TaskWorkerOptions {
   pollIntervalMs?: number;
@@ -13,9 +14,9 @@ interface TaskWorkerOptions {
 export async function taskWorker(options: TaskWorkerOptions = {}) {
   const pollIntervalMs = options.pollIntervalMs ?? 5000;
   const shouldContinue = options.shouldContinue ?? (() => true);
-  const taskRepository = new TaskRepository(AppDataSource);
-  const workflowRepository = new WorkflowRepository(AppDataSource);
-  const resultRepository = new ResultRepository(AppDataSource);
+  const taskRepository = createTaskRepository();
+  const workflowRepository = createWorkflowRepository();
+  const resultRepository = createResultRepository();
   const taskRunner = new TaskRunner(
     taskRepository,
     workflowRepository,
@@ -25,7 +26,7 @@ export async function taskWorker(options: TaskWorkerOptions = {}) {
   while (shouldContinue()) {
     const queuedTasks = await taskRepository.findQueuedWithWorkflowOrdered();
 
-    let task: Task | undefined;
+    let task: TaskModel | undefined;
     for (const queuedTask of queuedTasks) {
       if (!queuedTask.dependencyTaskId) {
         task = queuedTask;

@@ -1,21 +1,19 @@
 import { Router } from "express";
-import { AppDataSource } from "../../../../db/data-source";
-import { TaskStatus } from "../../../../workflows/workers/taskRunner";
-import { WorkflowStatus } from "../../../../workflows/WorkflowFactory";
 import { WorkflowFactory } from "../../../../workflows/WorkflowFactory";
-import { WorkflowRepository } from "../../../../repositories/WorkflowRepository";
-import { TaskRepository } from "../../../../repositories/TaskRepository";
-import { WorkflowTemplateRepository } from "../../../../repositories/WorkflowTemplateRepository";
+import {
+  createTaskRepository,
+  createWorkflowRepository,
+  createWorkflowTemplateRepository,
+} from "../../../../repositories";
 
 const router = Router();
-const workflowRepository = new WorkflowRepository(AppDataSource);
-const taskRepository = new TaskRepository(AppDataSource);
-const workflowTemplateRepository = new WorkflowTemplateRepository();
+const workflowRepository = createWorkflowRepository();
+const taskRepository = createTaskRepository();
+const workflowTemplateRepository = createWorkflowTemplateRepository();
 const workflowFactory = new WorkflowFactory(workflowRepository, taskRepository);
 
 router.post("/", async (req, res) => {
   const { clientId, geoJson, type = "fullPipeline" } = req.body ?? {};
-  const workflowTemplate = workflowTemplateRepository.find(type);
 
   if (!clientId || geoJson === undefined) {
     res
@@ -23,6 +21,8 @@ router.post("/", async (req, res) => {
       .json({ message: "clientId and geoJson are required fields" });
     return;
   }
+
+  const workflowTemplate = workflowTemplateRepository.find(type);
 
   if (!workflowTemplate) {
     res.status(400).json({
@@ -38,8 +38,7 @@ router.post("/", async (req, res) => {
       clientId,
       JSON.stringify(geoJson),
     );
-    const location = `/api/v1/workflows/${workflow.workflowId}`;
-    res.setHeader("Location", location);
+    res.setHeader("Location", `/api/v1/workflows/${workflow.workflowId}`);
     res.status(202).json({ workflowId: workflow.workflowId });
   } catch (error: any) {
     console.error("Error creating workflow:", error);
@@ -55,30 +54,7 @@ router.get("/:id", async (req, res) => {
     return;
   }
 
-  const completedTasks = workflow.tasks.filter(
-    (task) => task.status === TaskStatus.Completed,
-  ).length;
-
-  let result: unknown = null;
-  if (workflow.status === WorkflowStatus.Completed && workflow.finalResult) {
-    try {
-      result = JSON.parse(workflow.finalResult);
-    } catch {
-      result = workflow.finalResult;
-    }
-  }
-
-  const error =
-    workflow.status === WorkflowStatus.Failed ? "Workflow execution failed" : null;
-
-  res.status(200).json({
-    workflowId: workflow.workflowId,
-    status: workflow.status,
-    completedTasks,
-    totalTasks: workflow.tasks.length,
-    result,
-    error,
-  });
+  res.status(200).json(workflow.getSummary());
 });
 
 export default router;

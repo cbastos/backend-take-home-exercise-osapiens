@@ -1,10 +1,9 @@
-import { Task } from "../../db/Task";
 import { getJobForTaskType } from "./jobs/JobFactory";
 import { WorkflowStatus } from "../WorkflowFactory";
-import { Workflow } from "../../db/Workflow";
 import { TaskRepository } from "../../repositories/TaskRepository";
 import { WorkflowRepository } from "../../repositories/WorkflowRepository";
 import { ResultRepository } from "../../repositories/ResultRepository";
+import { TaskModel, WorkflowModel } from "../../repositories/models";
 
 export enum TaskStatus {
   Queued = "queued",
@@ -20,7 +19,7 @@ export class TaskRunner {
     private resultRepository: ResultRepository,
   ) {}
 
-  private async buildFinalResultPayload(workflow: Workflow): Promise<string> {
+  private async buildFinalResultPayload(workflow: WorkflowModel): Promise<string> {
     const taskIds = workflow.tasks.map((task) => task.taskId);
     const resultRows = await this.resultRepository.findByTaskIds(taskIds);
 
@@ -88,10 +87,10 @@ export class TaskRunner {
 
   /**
    * Runs the appropriate job based on the task's type, managing the task's status.
-   * @param task - The task entity that determines which job to run.
+   * @param task - The task model that determines which job to run.
    * @throws If the job fails, it rethrows the error.
    */
-  async run(task: Task): Promise<void> {
+  async run(task: TaskModel): Promise<void> {
     let dependencyOutput: unknown = undefined;
 
     if (task.dependencyTaskId) {
@@ -115,7 +114,7 @@ export class TaskRunner {
         task.status = TaskStatus.Failed;
         task.progress = "dependency task failed";
         await this.taskRepository.save(task);
-        await this.updateWorkflowStatus(task.workflow.workflowId);
+        await this.updateWorkflowStatus(task.workflowId);
         return;
       }
 
@@ -146,7 +145,7 @@ export class TaskRunner {
         task.taskId,
         JSON.stringify(taskResult || {}),
       );
-      task.resultId = result.resultId!;
+      task.resultId = result.resultId;
       task.status = TaskStatus.Completed;
       task.progress = null;
       await this.taskRepository.save(task);
@@ -163,6 +162,6 @@ export class TaskRunner {
       throw error;
     }
 
-    await this.updateWorkflowStatus(task.workflow.workflowId);
+    await this.updateWorkflowStatus(task.workflowId);
   }
 }

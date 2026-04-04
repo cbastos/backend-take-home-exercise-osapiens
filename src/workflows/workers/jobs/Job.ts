@@ -1,5 +1,5 @@
-import { Task } from "../../../db/Task";
+import { TaskModel } from "../../../repositories/models";
 
 export interface Job {
-  run(task: Task, dependencyOutput?: unknown): Promise<any>;
+  run(task: TaskModel, dependencyOutput?: unknown): Promise<any>;
 }

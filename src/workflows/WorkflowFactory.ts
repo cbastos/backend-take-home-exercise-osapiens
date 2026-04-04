@@ -1,9 +1,8 @@
-import { Workflow } from "../db/Workflow";
-import { Task } from "../db/Task";
 import { TaskStatus } from "./workers/taskRunner";
 import { WorkflowRepository } from "../repositories/WorkflowRepository";
 import { TaskRepository } from "../repositories/TaskRepository";
 import { WorkflowDefinition } from "../repositories/WorkflowTemplateRepository";
+import { TaskModel, WorkflowModel } from "../repositories/models";
 
 export enum WorkflowStatus {
   Initial = "initial",
@@ -29,7 +28,7 @@ export class WorkflowFactory {
     workflowDef: WorkflowDefinition,
     clientId: string,
     geoJson: string,
-  ): Promise<Workflow> {
+  ): Promise<WorkflowModel> {
     const savedWorkflow = await this.workflowRepository.create(
       clientId,
       WorkflowStatus.Initial,
@@ -38,10 +37,10 @@ export class WorkflowFactory {
     const sortedSteps = [...workflowDef.steps].sort(
       (a, b) => a.stepNumber - b.stepNumber,
     );
-    const tasksByStepNumber = new Map<number, Task>();
+    const tasksByStepNumber = new Map<number, TaskModel>();
 
     for (const step of sortedSteps) {
-      let dependencyTask: Task | null | undefined;
+      let dependencyTask: TaskModel | null | undefined;
 
       if (step.dependsOn !== undefined) {
         dependencyTask = tasksByStepNumber.get(step.dependsOn);
@@ -58,8 +57,8 @@ export class WorkflowFactory {
         status: TaskStatus.Queued,
         taskType: step.taskType,
         stepNumber: step.stepNumber,
-        workflow: savedWorkflow,
-        dependency: dependencyTask,
+        workflowId: savedWorkflow.workflowId,
+        dependencyTaskId: dependencyTask?.taskId ?? null,
       });
       tasksByStepNumber.set(step.stepNumber, savedTask);
     }
