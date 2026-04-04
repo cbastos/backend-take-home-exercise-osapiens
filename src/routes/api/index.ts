@@ -7,7 +7,7 @@ const router = express.Router();
 const staticPath = path.join(__dirname, "../../public");
 router.use("/public", express.static(staticPath));
 
-router.get("/", (req, res) => {
+router.get("/", (_req: express.Request, res: express.Response) => {
   const readmePath = path.join(__dirname, "../../../README.md");
   fs.readFile(readmePath, "utf8", (err, data) => {
     if (err) {

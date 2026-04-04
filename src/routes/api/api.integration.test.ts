@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import request from "supertest";
+import { jest } from "@jest/globals";
 import { createApp } from "../../routes";
 import { AppDataSource } from "../../db/data-source";
 import { taskWorker } from "../../workflows/workers/taskWorker";
@@ -687,7 +688,7 @@ describe("API integration tests", () => {
 
   test.each([["dependencyChain"], ["fullPipeline"]])(
     "POST /analysis executes a random batch (2-10) in parallel for %s",
-    async (workflowName) => {
+    async (workflowName: string) => {
       const workflowCount = Math.floor(Math.random() * 9) + 2; // 2..10
       const payload = {
         workflowName,
