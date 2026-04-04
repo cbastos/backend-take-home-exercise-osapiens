@@ -1,9 +1,8 @@
 import { Job } from "./Job";
 import { Task } from "../../../db/Task";
-import { Result } from "../../../db/Result";
 import { TaskStatus } from "../taskRunner";
-import { AppDataSource } from "../../../db/data-source";
-import { In } from "typeorm";
+import { TaskRepository } from "../../../repositories/TaskRepository";
+import { ResultRepository } from "../../../repositories/ResultRepository";
 
 interface ReportTaskEntry {
   taskId: string;
@@ -14,6 +13,11 @@ interface ReportTaskEntry {
 }
 
 export class ReportGenerationJob implements Job {
+  constructor(
+    private taskRepository: TaskRepository,
+    private resultRepository: ResultRepository,
+  ) {}
+
   async run(
     task: Task,
     _dependencyOutput?: unknown,
@@ -22,27 +26,19 @@ export class ReportGenerationJob implements Job {
     tasks: ReportTaskEntry[];
     finalReport: string;
   }> {
-    const taskRepository = AppDataSource.getRepository(Task);
-    const resultRepository = AppDataSource.getRepository(Result);
-
-    const workflowTasks = await taskRepository.find({
-      where: { workflow: { workflowId: task.workflow.workflowId } },
-      order: { stepNumber: "ASC" },
-    });
+    const workflowTasks = await this.taskRepository.findByWorkflowIdOrdered(
+      task.workflow.workflowId,
+    );
 
     const tasksBeforeReport = workflowTasks.filter(
       (workflowTask) => workflowTask.stepNumber < task.stepNumber,
     );
 
     const taskIds = tasksBeforeReport.map((item) => item.taskId);
-    const resultRows = taskIds.length
-      ? await resultRepository.find({
-          where: { taskId: In(taskIds) },
-        })
-      : [];
+    const resultRows = await this.resultRepository.findByTaskIds(taskIds);
 
     const resultsByTaskId = new Map(
-      resultRows.map((row: Result) => [row.taskId, row]),
+      resultRows.map((row) => [row.taskId, row]),
     );
 
     const reportTasks: ReportTaskEntry[] = tasksBeforeReport.map(

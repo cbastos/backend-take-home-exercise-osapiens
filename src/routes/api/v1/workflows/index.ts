@@ -1,31 +1,21 @@
 import { Router } from "express";
 import { AppDataSource } from "../../../../db/data-source";
-import { Workflow } from "../../../../db/Workflow";
 import { TaskStatus } from "../../../../workflows/workers/taskRunner";
 import { WorkflowStatus } from "../../../../workflows/WorkflowFactory";
-import path from "path";
 import { WorkflowFactory } from "../../../../workflows/WorkflowFactory";
+import { WorkflowRepository } from "../../../../repositories/WorkflowRepository";
+import { TaskRepository } from "../../../../repositories/TaskRepository";
+import { WorkflowTemplateRepository } from "../../../../repositories/WorkflowTemplateRepository";
 
 const router = Router();
-const workflowFactory = new WorkflowFactory(AppDataSource);
-const workflowFiles: Record<string, string> = {
-  fullPipeline: path.join(
-    __dirname,
-    "../../../../workflows/specs/full_pipeline.yml",
-  ),
-  dependencyChain: path.join(
-    __dirname,
-    "../../../../workflows/specs/dependency_chain.yml",
-  ),
-  polygonOnly: path.join(
-    __dirname,
-    "../../../../workflows/specs/polygon_only.yml",
-  ),
-};
+const workflowRepository = new WorkflowRepository(AppDataSource);
+const taskRepository = new TaskRepository(AppDataSource);
+const workflowTemplateRepository = new WorkflowTemplateRepository();
+const workflowFactory = new WorkflowFactory(workflowRepository, taskRepository);
 
 router.post("/", async (req, res) => {
   const { clientId, geoJson, type = "fullPipeline" } = req.body ?? {};
-  const workflowFile = workflowFiles[type];
+  const workflowTemplate = workflowTemplateRepository.find(type);
 
   if (!clientId || geoJson === undefined) {
     res
@@ -34,7 +24,7 @@ router.post("/", async (req, res) => {
     return;
   }
 
-  if (!workflowFile) {
+  if (!workflowTemplate) {
     res.status(400).json({
       message:
         "Invalid workflow type. Allowed values: polygonOnly, dependencyChain, fullPipeline",
@@ -43,8 +33,8 @@ router.post("/", async (req, res) => {
   }
 
   try {
-    const workflow = await workflowFactory.createWorkflowFromYAML(
-      workflowFile,
+    const workflow = await workflowFactory.createWorkflowFromTemplate(
+      workflowTemplate,
       clientId,
       JSON.stringify(geoJson),
     );
@@ -58,11 +48,7 @@ router.post("/", async (req, res) => {
 });
 
 router.get("/:id", async (req, res) => {
-  const workflowRepository = AppDataSource.getRepository(Workflow);
-  const workflow = await workflowRepository.findOne({
-    where: { workflowId: req.params.id },
-    relations: ["tasks"],
-  });
+  const workflow = await workflowRepository.findByIdWithTasks(req.params.id);
 
   if (!workflow) {
     res.status(404).json({ message: "Workflow not found" });

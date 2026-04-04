@@ -1,9 +1,10 @@
-import { Repository } from "typeorm";
 import { Task } from "../../db/Task";
 import { getJobForTaskType } from "./jobs/JobFactory";
 import { WorkflowStatus } from "../WorkflowFactory";
 import { Workflow } from "../../db/Workflow";
-import { Result } from "../../db/Result";
+import { TaskRepository } from "../../repositories/TaskRepository";
+import { WorkflowRepository } from "../../repositories/WorkflowRepository";
+import { ResultRepository } from "../../repositories/ResultRepository";
 
 export enum TaskStatus {
   Queued = "queued",
@@ -13,17 +14,15 @@ export enum TaskStatus {
 }
 
 export class TaskRunner {
-  constructor(private taskRepository: Repository<Task>) {}
+  constructor(
+    private taskRepository: TaskRepository,
+    private workflowRepository: WorkflowRepository,
+    private resultRepository: ResultRepository,
+  ) {}
 
   private async buildFinalResultPayload(workflow: Workflow): Promise<string> {
-    const resultRepository = this.taskRepository.manager.getRepository(Result);
     const taskIds = workflow.tasks.map((task) => task.taskId);
-    const resultRows = taskIds.length
-      ? await resultRepository
-          .createQueryBuilder("result")
-          .where("result.taskId IN (:...taskIds)", { taskIds })
-          .getMany()
-      : [];
+    const resultRows = await this.resultRepository.findByTaskIds(taskIds);
 
     const resultsByTaskId = new Map(resultRows.map((row) => [row.taskId, row]));
 
@@ -52,12 +51,8 @@ export class TaskRunner {
   }
 
   private async updateWorkflowStatus(workflowId: string): Promise<void> {
-    const workflowRepository =
-      this.taskRepository.manager.getRepository(Workflow);
-    const currentWorkflow = await workflowRepository.findOne({
-      where: { workflowId },
-      relations: ["tasks"],
-    });
+    const currentWorkflow =
+      await this.workflowRepository.findByIdWithTasks(workflowId);
 
     if (!currentWorkflow) {
       return;
@@ -88,7 +83,7 @@ export class TaskRunner {
       currentWorkflow.finalResult = null;
     }
 
-    await workflowRepository.save(currentWorkflow);
+    await this.workflowRepository.save(currentWorkflow);
   }
 
   /**
@@ -98,12 +93,11 @@ export class TaskRunner {
    */
   async run(task: Task): Promise<void> {
     let dependencyOutput: unknown = undefined;
-    const resultRepository = this.taskRepository.manager.getRepository(Result);
 
     if (task.dependencyTaskId) {
-      const dependencyTask = await this.taskRepository.findOne({
-        where: { taskId: task.dependencyTaskId },
-      });
+      const dependencyTask = await this.taskRepository.findById(
+        task.dependencyTaskId,
+      );
 
       if (!dependencyTask) {
         throw new Error(`Dependency task ${task.dependencyTaskId} not found.`);
@@ -125,9 +119,9 @@ export class TaskRunner {
         return;
       }
 
-      const dependencyResult = await resultRepository.findOne({
-        where: { taskId: dependencyTask.taskId },
-      });
+      const dependencyResult = await this.resultRepository.findByTaskId(
+        dependencyTask.taskId,
+      );
 
       dependencyOutput = dependencyResult?.data
         ? JSON.parse(dependencyResult.data)
@@ -137,7 +131,10 @@ export class TaskRunner {
     task.status = TaskStatus.InProgress;
     task.progress = "starting job...";
     await this.taskRepository.save(task);
-    const job = getJobForTaskType(task.taskType);
+    const job = getJobForTaskType(task.taskType, {
+      taskRepository: this.taskRepository,
+      resultRepository: this.resultRepository,
+    });
 
     try {
       console.log(`Starting job ${task.taskType} for task ${task.taskId}...`);
@@ -145,10 +142,10 @@ export class TaskRunner {
       console.log(
         `Job ${task.taskType} for task ${task.taskId} completed successfully.`,
       );
-      const result = new Result();
-      result.taskId = task.taskId!;
-      result.data = JSON.stringify(taskResult || {});
-      await resultRepository.save(result);
+      const result = await this.resultRepository.create(
+        task.taskId,
+        JSON.stringify(taskResult || {}),
+      );
       task.resultId = result.resultId!;
       task.status = TaskStatus.Completed;
       task.progress = null;

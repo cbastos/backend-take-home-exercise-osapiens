@@ -1,6 +1,9 @@
 import { AppDataSource } from "../../db/data-source";
 import { Task } from "../../db/Task";
 import { TaskRunner, TaskStatus } from "./taskRunner";
+import { TaskRepository } from "../../repositories/TaskRepository";
+import { WorkflowRepository } from "../../repositories/WorkflowRepository";
+import { ResultRepository } from "../../repositories/ResultRepository";
 
 interface TaskWorkerOptions {
   pollIntervalMs?: number;
@@ -10,15 +13,17 @@ interface TaskWorkerOptions {
 export async function taskWorker(options: TaskWorkerOptions = {}) {
   const pollIntervalMs = options.pollIntervalMs ?? 5000;
   const shouldContinue = options.shouldContinue ?? (() => true);
-  const taskRepository = AppDataSource.getRepository(Task);
-  const taskRunner = new TaskRunner(taskRepository);
+  const taskRepository = new TaskRepository(AppDataSource);
+  const workflowRepository = new WorkflowRepository(AppDataSource);
+  const resultRepository = new ResultRepository(AppDataSource);
+  const taskRunner = new TaskRunner(
+    taskRepository,
+    workflowRepository,
+    resultRepository,
+  );
 
   while (shouldContinue()) {
-    const queuedTasks = await taskRepository.find({
-      where: { status: TaskStatus.Queued },
-      relations: ["workflow"],
-      order: { stepNumber: "ASC" },
-    });
+    const queuedTasks = await taskRepository.findQueuedWithWorkflowOrdered();
 
     let task: Task | undefined;
     for (const queuedTask of queuedTasks) {
@@ -27,9 +32,9 @@ export async function taskWorker(options: TaskWorkerOptions = {}) {
         break;
       }
 
-      const dependencyTask = await taskRepository.findOne({
-        where: { taskId: queuedTask.dependencyTaskId },
-      });
+      const dependencyTask = await taskRepository.findById(
+        queuedTask.dependencyTaskId,
+      );
 
       if (
         !dependencyTask ||
