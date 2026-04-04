@@ -1,15 +1,15 @@
 openapi: 3.0.3
 info:
   title: Backend Coding Challenge API
-  version: 1.0.0
+  version: 2.0.0
   description: |
-    API for workflow creation, status tracking, and final results retrieval.
+    API for workflow creation, status tracking, and results retrieval.
 servers:
   - url: http://localhost:3000
 paths:
-  /analysis:
+  /api/v1/workflows:
     post:
-      summary: Create a workflow and queue its tasks
+      summary: Create a workflow and queue its execution
       requestBody:
         required: true
         content:
@@ -19,12 +19,18 @@ paths:
       responses:
         '202':
           description: Workflow created and queued
+          headers:
+            Location:
+              description: URL to poll the workflow status
+              schema:
+                type: string
+                example: /api/v1/workflows/wf-123
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/CreateWorkflowResponse'
         '400':
-          description: Invalid workflowName
+          description: Invalid request
           content:
             application/json:
               schema:
@@ -36,9 +42,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /workflow/{id}/status:
+  /api/v1/workflows/{id}:
     get:
-      summary: Get workflow status and task counters
+      summary: Get workflow status, progress and result
       parameters:
         - name: id
           in: path
@@ -47,40 +53,11 @@ paths:
             type: string
       responses:
         '200':
-          description: Workflow status retrieved
+          description: Workflow retrieved
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WorkflowStatusResponse'
-        '404':
-          description: Workflow not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-
-  /workflow/{id}/results:
-    get:
-      summary: Get workflow final results
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Workflow results retrieved
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WorkflowResultsResponse'
-        '400':
-          description: Workflow is not completed yet
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/WorkflowResponse'
         '404':
           description: Workflow not found
           content:
@@ -98,7 +75,7 @@ components:
       properties:
         clientId:
           type: string
-        workflowName:
+        type:
           type: string
           enum:
             - polygonOnly
@@ -114,14 +91,11 @@ components:
       type: object
       required:
         - workflowId
-        - message
       properties:
         workflowId:
           type: string
-        message:
-          type: string
 
-    WorkflowStatusResponse:
+    WorkflowResponse:
       type: object
       required:
         - workflowId
@@ -144,26 +118,17 @@ components:
         totalTasks:
           type: integer
           minimum: 0
-
-    WorkflowResultsResponse:
-      type: object
-      required:
-        - workflowId
-        - status
-        - finalResult
-      properties:
-        workflowId:
-          type: string
-        status:
-          type: string
-          enum:
-            - completed
-        finalResult:
-          description: Serialized aggregated workflow result
+        result:
+          description: Final result when workflow is completed
+          nullable: true
           oneOf:
-            - type: string
             - type: object
               additionalProperties: true
+            - type: string
+        error:
+          type: string
+          description: Error message when workflow fails
+          nullable: true
 
     ErrorResponse:
       type: object

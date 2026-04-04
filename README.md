@@ -65,7 +65,7 @@ src
 │   ├─ taskWorker.ts    # Background worker that fetches queued tasks & runs them
 │
 ├─ routes/
-│   ├─ analysisRoutes.ts # POST /analysis endpoint to create workflows
+│   ├─ api/v1/workflows/ # POST /api/v1/workflows and GET /api/v1/workflows/:id
 │
 ├─ data-source.ts       # TypeORM DataSource configuration
 └─ index.ts             # Express.js server initialization & starting the worker
@@ -127,13 +127,14 @@ src
 
    If using `ts-node`, this will start the Express.js server and the background worker after database initialization.
 
-3. **Create a Workflow (e.g. via `/analysis`):**
+3. **Create a Workflow (via `/api/v1/workflows`):**
 
    ```bash
-   curl -X POST http://localhost:3000/analysis \
+   curl -X POST http://localhost:3000/api/v1/workflows \
    -H "Content-Type: application/json" \
    -d '{
     "clientId": "client123",
+    "type": "fullPipeline",
     "geoJson": {
         "type": "Polygon",
         "coordinates": [
@@ -266,14 +267,14 @@ Save the aggregated results of all tasks in the workflow as the `finalResult` fi
 
 ---
 
-### **5. Create an Endpoint for Getting Workflow Status**
+### **5. Create an Endpoint for Getting Workflow Status and Result**
 
 **Objective:**  
-Implement an API endpoint to retrieve the current status of a workflow.
+Implement a single API endpoint to retrieve the current status and final result (when available) of a workflow.
 
 #### **Endpoint Specification:**
 
-- **URL:** `/workflow/:id/status`
+- **URL:** `/api/v1/workflows/:id`
 - **Method:** `GET`
 - **Response Example:**
   ```json
@@ -281,40 +282,18 @@ Implement an API endpoint to retrieve the current status of a workflow.
     "workflowId": "3433c76d-f226-4c91-afb5-7dfc7accab24",
     "status": "in_progress",
     "completedTasks": 3,
-    "totalTasks": 5
+    "totalTasks": 5,
+    "result": null,
+    "error": null
   }
   ```
 
 #### **Requirements:**
 
 - Include the number of completed tasks and the total number of tasks in the workflow.
+- Include `result` when workflow is completed.
+- Include `error` when workflow fails.
 - Return a `404` response if the workflow ID does not exist.
-
----
-
-### **6. Create an Endpoint for Retrieving Workflow Results**
-
-**Objective:**  
-Implement an API endpoint to retrieve the final results of a completed workflow.
-
-#### **Endpoint Specification:**
-
-- **URL:** `/workflow/:id/results`
-- **Method:** `GET`
-- **Response Example:**
-  ```json
-  {
-    "workflowId": "3433c76d-f226-4c91-afb5-7dfc7accab24",
-    "status": "completed",
-    "finalResult": "Aggregated workflow results go here"
-  }
-  ```
-
-#### **Requirements:**
-
-- Return the `finalResult` field of the workflow if it is completed.
-- Return a `404` response if the workflow ID does not exist.
-- Return a `400` response if the workflow is not yet completed.
 
 ---
 
@@ -325,7 +304,7 @@ Implement an API endpoint to retrieve the final results of a completed workflow.
   - New jobs: `PolygonAreaJob` and `ReportGenerationJob`.
   - Enhanced workflow support for interdependent tasks.
   - Workflow final results aggregation.
-  - New API endpoints for workflow status and results.
+  - Versioned API endpoint for workflow creation and retrieval.
 
 - **Documentation:**
   - Update the README file to include instructions for testing the new features.
@@ -349,7 +328,7 @@ npm start
 
 ### 3. Create workflows by scenario
 
-The `POST /analysis` endpoint supports a `workflowName` parameter:
+The `POST /api/v1/workflows` endpoint supports a `type` parameter:
 
 - `polygonOnly`
 - `dependencyChain`
@@ -358,11 +337,11 @@ The `POST /analysis` endpoint supports a `workflowName` parameter:
 Example request:
 
 ```bash
-curl -X POST http://localhost:3000/analysis \
+curl -X POST http://localhost:3000/api/v1/workflows \
   -H "Content-Type: application/json" \
   -d '{
     "clientId": "client-docs-1",
-    "workflowName": "fullPipeline",
+    "type": "fullPipeline",
     "geoJson": {
       "type": "Feature",
       "geometry": {
@@ -383,7 +362,7 @@ curl -X POST http://localhost:3000/analysis \
 ### 4. Check workflow status
 
 ```bash
-curl http://localhost:3000/workflow/<workflowId>/status
+curl http://localhost:3000/api/v1/workflows/<workflowId>
 ```
 
 Expected shape:
@@ -393,19 +372,15 @@ Expected shape:
   "workflowId": "<workflowId>",
   "status": "completed",
   "completedTasks": 4,
-  "totalTasks": 4
+  "totalTasks": 4,
+  "result": {
+    "workflowId": "<workflowId>",
+    "status": "completed",
+    "tasks": []
+  },
+  "error": null
 }
 ```
-
-### 5. Get workflow results
-
-```bash
-curl http://localhost:3000/workflow/<workflowId>/results
-```
-
-- Returns `200` if workflow is `completed`
-- Returns `400` if workflow is not completed
-- Returns `404` if workflow does not exist
 
 ## API Specification (OpenAPI)
 
