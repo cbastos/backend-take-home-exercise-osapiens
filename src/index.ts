@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { taskWorker } from "./workflows/workers/taskWorker";
-import { AppDataSource } from "./db/data-source"; // Import the DataSource instance
+import { AppDataSource } from "./repositories/db/data-source"; // Import the DataSource instance
 import { createApp } from "./routes";
 
 const app = createApp();

@@ -1,4 +1,4 @@
-import { AppDataSource } from "../db/data-source";
+import { AppDataSource } from "./db/data-source";
 import { ResultRepository } from "./ResultRepository";
 import { TaskRepository } from "./TaskRepository";
 import { WorkflowRepository } from "./WorkflowRepository";

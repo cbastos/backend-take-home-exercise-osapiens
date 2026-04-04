@@ -1,6 +1,6 @@
 import { DataSource, Repository } from "typeorm";
-import { Task } from "../db/Task";
-import { Workflow } from "../db/Workflow";
+import { Task } from "./db/Task";
+import { Workflow } from "./db/Workflow";
 import { TaskStatus } from "../workflows/workers/taskRunner";
 import { TaskModel, TaskState } from "./models";
 

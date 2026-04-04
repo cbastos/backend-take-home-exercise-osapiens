@@ -1,5 +1,5 @@
 import { DataSource, In, Repository } from "typeorm";
-import { Result } from "../db/Result";
+import { Result } from "./db/Result";
 import { ResultModel } from "./models";
 
 function toResultModel(result: Result): ResultModel {

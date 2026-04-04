@@ -20,9 +20,7 @@ const workflowTemplateFiles: Record<string, string> = {
 };
 
 export class WorkflowTemplateRepository {
-  constructor(
-    private specsDirectory = path.join(__dirname, "./workflowSpecs"),
-  ) {}
+  constructor(private specsDirectory = path.join(__dirname, "./files")) {}
 
   find(type: string): WorkflowDefinition | null {
     const fileName = workflowTemplateFiles[type];

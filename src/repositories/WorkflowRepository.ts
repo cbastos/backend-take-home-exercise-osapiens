@@ -1,5 +1,5 @@
 import { DataSource, Repository } from "typeorm";
-import { Workflow } from "../db/Workflow";
+import { Workflow } from "./db/Workflow";
 import { TaskModel, TaskState, WorkflowModel, WorkflowState } from "./models";
 import { WorkflowStatus } from "../workflows/WorkflowFactory";
 
@@ -27,7 +27,9 @@ function toWorkflowModel(workflow: Workflow): WorkflowModel {
     workflow.clientId,
     workflow.status,
     workflow.finalResult ?? null,
-    (workflow.tasks ?? []).map((task) => toTaskModel(task, workflow.workflowId)),
+    (workflow.tasks ?? []).map((task) =>
+      toTaskModel(task, workflow.workflowId),
+    ),
   );
 }
 
@@ -38,7 +40,10 @@ export class WorkflowRepository {
     this.repository = dataSource.getRepository(Workflow);
   }
 
-  async create(clientId: string, status: WorkflowState): Promise<WorkflowModel> {
+  async create(
+    clientId: string,
+    status: WorkflowState,
+  ): Promise<WorkflowModel> {
     const workflow = new Workflow();
     workflow.clientId = clientId;
     workflow.status = status as WorkflowStatus;

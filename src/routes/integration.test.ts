@@ -2,11 +2,11 @@ import "reflect-metadata";
 import request from "supertest";
 import { jest } from "@jest/globals";
 import { createApp } from "../routes";
-import { AppDataSource } from "../db/data-source";
+import { AppDataSource } from "../repositories/db/data-source";
 import { taskWorker } from "../workflows/workers/taskWorker";
-import { Workflow } from "../db/Workflow";
-import { Task } from "../db/Task";
-import { Result } from "../db/Result";
+import { Workflow } from "../repositories/db/Workflow";
+import { Task } from "../repositories/db/Task";
+import { Result } from "../repositories/db/Result";
 import { WorkflowStatus } from "../workflows/WorkflowFactory";
 import { TaskStatus } from "../workflows/workers/taskRunner";
 
