@@ -1,14 +1,14 @@
 import "reflect-metadata";
 import request from "supertest";
 import { jest } from "@jest/globals";
-import { createApp } from "../../routes";
-import { AppDataSource } from "../../db/data-source";
-import { taskWorker } from "../../workflows/workers/taskWorker";
-import { Workflow } from "../../db/Workflow";
-import { Task } from "../../db/Task";
-import { Result } from "../../db/Result";
-import { WorkflowStatus } from "../../workflows/WorkflowFactory";
-import { TaskStatus } from "../../workflows/workers/taskRunner";
+import { createApp } from "../routes";
+import { AppDataSource } from "../db/data-source";
+import { taskWorker } from "../workflows/workers/taskWorker";
+import { Workflow } from "../db/Workflow";
+import { Task } from "../db/Task";
+import { Result } from "../db/Result";
+import { WorkflowStatus } from "../workflows/WorkflowFactory";
+import { TaskStatus } from "../workflows/workers/taskRunner";
 
 const app = createApp();
 
@@ -116,26 +116,28 @@ describe("API integration tests", () => {
   });
 
   it("POST /api/v1/workflows creates a workflow and returns Location header", async () => {
-    const response = await request(app).post("/api/v1/workflows").send({
-      clientId: "client-openapi-create",
-      type: "polygonOnly",
-      geoJson: {
-        type: "Feature",
-        geometry: {
-          type: "Polygon",
-          coordinates: [
-            [
-              [-63.624885020050996, -10.311050368263523],
-              [-63.624885020050996, -10.367865108370523],
-              [-63.61278302732815, -10.367865108370523],
-              [-63.61278302732815, -10.311050368263523],
-              [-63.624885020050996, -10.311050368263523],
+    const response = await request(app)
+      .post("/api/v1/workflows")
+      .send({
+        clientId: "client-openapi-create",
+        type: "polygonOnly",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-63.624885020050996, -10.311050368263523],
+                [-63.624885020050996, -10.367865108370523],
+                [-63.61278302732815, -10.367865108370523],
+                [-63.61278302732815, -10.311050368263523],
+                [-63.624885020050996, -10.311050368263523],
+              ],
             ],
-          ],
+          },
+          properties: {},
         },
-        properties: {},
-      },
-    });
+      });
 
     expect(response.status).toBe(202);
     expect(response.body.workflowId).toEqual(expect.any(String));
@@ -145,26 +147,28 @@ describe("API integration tests", () => {
   });
 
   it("GET /api/v1/workflows/:id returns workflow status, progress and result", async () => {
-    const createResponse = await request(app).post("/api/v1/workflows").send({
-      clientId: "client-openapi-get",
-      type: "polygonOnly",
-      geoJson: {
-        type: "Feature",
-        geometry: {
-          type: "Polygon",
-          coordinates: [
-            [
-              [-63.624885020050996, -10.311050368263523],
-              [-63.624885020050996, -10.367865108370523],
-              [-63.61278302732815, -10.367865108370523],
-              [-63.61278302732815, -10.311050368263523],
-              [-63.624885020050996, -10.311050368263523],
+    const createResponse = await request(app)
+      .post("/api/v1/workflows")
+      .send({
+        clientId: "client-openapi-get",
+        type: "polygonOnly",
+        geoJson: {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-63.624885020050996, -10.311050368263523],
+                [-63.624885020050996, -10.367865108370523],
+                [-63.61278302732815, -10.367865108370523],
+                [-63.61278302732815, -10.311050368263523],
+                [-63.624885020050996, -10.311050368263523],
+              ],
             ],
-          ],
+          },
+          properties: {},
         },
-        properties: {},
-      },
-    });
+      });
     expect(createResponse.status).toBe(202);
 
     await waitForWorkflowToFinish(createResponse.body.workflowId, 30000);
