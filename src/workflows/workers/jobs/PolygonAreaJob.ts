@@ -1,7 +1,13 @@
 import area from "@turf/area";
-import { Feature, GeoJsonProperties, Geometry, MultiPolygon, Polygon } from "geojson";
+import {
+  Feature,
+  GeoJsonProperties,
+  Geometry,
+  MultiPolygon,
+  Polygon,
+} from "geojson";
 import { Job } from "./Job";
-import { Task } from "../models/Task";
+import { Task } from "../../../db/Task";
 
 type PolygonLikeFeature = Feature<Polygon | MultiPolygon, GeoJsonProperties>;
 
@@ -9,7 +15,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isPolygonLikeGeometry(geometry: unknown): geometry is Polygon | MultiPolygon {
+function isPolygonLikeGeometry(
+  geometry: unknown,
+): geometry is Polygon | MultiPolygon {
   return (
     isObject(geometry) &&
     typeof geometry.type === "string" &&
@@ -28,13 +36,18 @@ function toPolygonFeature(geoJson: unknown): PolygonLikeFeature {
 
   const feature = geoJson as unknown as Feature<Geometry, GeoJsonProperties>;
   if (!isPolygonLikeGeometry(feature.geometry)) {
-    throw new Error("GeoJSON Feature geometry must be Polygon or MultiPolygon.");
+    throw new Error(
+      "GeoJSON Feature geometry must be Polygon or MultiPolygon.",
+    );
   }
   return feature as PolygonLikeFeature;
 }
 
 export class PolygonAreaJob implements Job {
-  async run(task: Task, _dependencyOutput?: unknown): Promise<{ areaSquareMeters: number }> {
+  async run(
+    task: Task,
+    _dependencyOutput?: unknown,
+  ): Promise<{ areaSquareMeters: number }> {
     console.log(`Calculating polygon area for task ${task.taskId}...`);
 
     let parsedGeoJson: unknown;

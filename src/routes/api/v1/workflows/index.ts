@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { AppDataSource } from "../data-source";
-import { Workflow } from "../models/Workflow";
-import { TaskStatus } from "../workers/taskRunner";
-import { WorkflowStatus } from "../workflows/WorkflowFactory";
+import { AppDataSource } from "../../../../db/data-source";
+import { Workflow } from "../../../../db/Workflow";
+import { TaskStatus } from "../../../../workflows/workers/taskRunner";
+import { WorkflowStatus } from "../../../../workflows/WorkflowFactory";
 
 const router = Router();
 

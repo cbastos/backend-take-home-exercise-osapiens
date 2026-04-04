@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import request from "supertest";
-import { createApp } from "../app";
-import { AppDataSource } from "../data-source";
-import { taskWorker } from "../workers/taskWorker";
-import { Workflow } from "../models/Workflow";
-import { Task } from "../models/Task";
-import { Result } from "../models/Result";
-import { WorkflowStatus } from "../workflows/WorkflowFactory";
-import { TaskStatus } from "../workers/taskRunner";
+import { createApp } from "../../routes";
+import { AppDataSource } from "../../db/data-source";
+import { taskWorker } from "../../workflows/workers/taskWorker";
+import { Workflow } from "../../db/Workflow";
+import { Task } from "../../db/Task";
+import { Result } from "../../db/Result";
+import { WorkflowStatus } from "../../workflows/WorkflowFactory";
+import { TaskStatus } from "../../workflows/workers/taskRunner";
 
 const app = createApp();
 
@@ -139,7 +139,10 @@ describe("API integration tests", () => {
       });
 
     expect(createResponse.status).toBe(202);
-    const workflow = await waitForWorkflowToFinish(createResponse.body.workflowId, 30000);
+    const workflow = await waitForWorkflowToFinish(
+      createResponse.body.workflowId,
+      30000,
+    );
     expect(workflow.status).toBe(WorkflowStatus.Completed);
 
     const statusResponse = await request(app).get(
@@ -172,7 +175,10 @@ describe("API integration tests", () => {
       });
 
     expect(createResponse.status).toBe(202);
-    const workflow = await waitForWorkflowToFinish(createResponse.body.workflowId, 30000);
+    const workflow = await waitForWorkflowToFinish(
+      createResponse.body.workflowId,
+      30000,
+    );
     expect(workflow.status).toBe(WorkflowStatus.Failed);
 
     const statusResponse = await request(app).get(
@@ -220,7 +226,10 @@ describe("API integration tests", () => {
       });
 
     expect(createResponse.status).toBe(202);
-    const workflow = await waitForWorkflowToFinish(createResponse.body.workflowId, 45000);
+    const workflow = await waitForWorkflowToFinish(
+      createResponse.body.workflowId,
+      45000,
+    );
     expect(workflow.status).toBe(WorkflowStatus.Completed);
 
     const resultsResponse = await request(app).get(
@@ -228,7 +237,9 @@ describe("API integration tests", () => {
     );
 
     expect(resultsResponse.status).toBe(200);
-    expect(resultsResponse.body.workflowId).toBe(createResponse.body.workflowId);
+    expect(resultsResponse.body.workflowId).toBe(
+      createResponse.body.workflowId,
+    );
     expect(resultsResponse.body.status).toBe(WorkflowStatus.Completed);
     expect(resultsResponse.body.finalResult).toEqual(expect.any(String));
   });
@@ -250,7 +261,10 @@ describe("API integration tests", () => {
       });
 
     expect(createResponse.status).toBe(202);
-    const workflow = await waitForWorkflowToFinish(createResponse.body.workflowId, 45000);
+    const workflow = await waitForWorkflowToFinish(
+      createResponse.body.workflowId,
+      45000,
+    );
     expect(workflow.status).toBe(WorkflowStatus.Failed);
 
     const resultsResponse = await request(app).get(
@@ -297,10 +311,26 @@ describe("API integration tests", () => {
     expect(response.status).toBe(202);
     expect(response.body.workflowId).toEqual(expect.any(String));
 
-    await waitForTaskByTypeToFinish(response.body.workflowId, "polygonArea", 18000);
-    await waitForTaskByTypeToFinish(response.body.workflowId, "analysis", 18000);
-    await waitForTaskByTypeToFinish(response.body.workflowId, "notification", 18000);
-    await waitForTaskByTypeToFinish(response.body.workflowId, "reportGeneration", 18000);
+    await waitForTaskByTypeToFinish(
+      response.body.workflowId,
+      "polygonArea",
+      18000,
+    );
+    await waitForTaskByTypeToFinish(
+      response.body.workflowId,
+      "analysis",
+      18000,
+    );
+    await waitForTaskByTypeToFinish(
+      response.body.workflowId,
+      "notification",
+      18000,
+    );
+    await waitForTaskByTypeToFinish(
+      response.body.workflowId,
+      "reportGeneration",
+      18000,
+    );
 
     const workflowRepository = AppDataSource.getRepository(Workflow);
     const workflow = await workflowRepository.findOne({
@@ -413,9 +443,7 @@ describe("API integration tests", () => {
     expect(output.areaSquareMeters).toBeGreaterThan(0);
   });
 
-  it(
-    "POST /analysis persists reportGeneration output in database on success",
-    async () => {
+  it("POST /analysis persists reportGeneration output in database on success", async () => {
     const response = await request(app)
       .post("/analysis")
       .send({
@@ -458,16 +486,19 @@ describe("API integration tests", () => {
 
     const reportOutput = JSON.parse(persistedReport!.data as string) as {
       workflowId: string;
-      tasks: Array<{ taskId: string; type: string; status: string; output?: unknown }>;
+      tasks: Array<{
+        taskId: string;
+        type: string;
+        status: string;
+        output?: unknown;
+      }>;
       finalReport: string;
     };
 
     expect(reportOutput.workflowId).toBe(response.body.workflowId);
     expect(reportOutput.tasks).toHaveLength(3);
     expect(reportOutput.finalReport).toBe("Aggregated data and results");
-    },
-    60000,
-  );
+  }, 60000);
 
   it("POST /analysis creates chained dependencies between tasks", async () => {
     const response = await request(app)
@@ -542,7 +573,10 @@ describe("API integration tests", () => {
 
     expect(workflow).toBeDefined();
     const tasksByType = new Map(
-      workflow!.tasks.map((workflowTask) => [workflowTask.taskType, workflowTask]),
+      workflow!.tasks.map((workflowTask) => [
+        workflowTask.taskType,
+        workflowTask,
+      ]),
     );
 
     expect(tasksByType.get("polygonArea")?.status).toBe(TaskStatus.Failed);
@@ -577,7 +611,10 @@ describe("API integration tests", () => {
     expect(response.status).toBe(202);
     expect(response.body.workflowId).toEqual(expect.any(String));
 
-    const workflow = await waitForWorkflowToFinish(response.body.workflowId, 30000);
+    const workflow = await waitForWorkflowToFinish(
+      response.body.workflowId,
+      30000,
+    );
     expect(workflow.status).toBe(WorkflowStatus.Completed);
     expect(workflow.finalResult).toEqual(expect.any(String));
 
@@ -596,9 +633,9 @@ describe("API integration tests", () => {
     expect(finalResult.workflowId).toBe(workflow.workflowId);
     expect(finalResult.status).toBe(WorkflowStatus.Completed);
     expect(finalResult.tasks).toHaveLength(4);
-    expect(finalResult.tasks.every((task) => task.status === TaskStatus.Completed)).toBe(
-      true,
-    );
+    expect(
+      finalResult.tasks.every((task) => task.status === TaskStatus.Completed),
+    ).toBe(true);
   });
 
   it("POST /analysis saves workflow.finalResult including failure information", async () => {
@@ -620,7 +657,10 @@ describe("API integration tests", () => {
     expect(response.status).toBe(202);
     expect(response.body.workflowId).toEqual(expect.any(String));
 
-    const workflow = await waitForWorkflowToFinish(response.body.workflowId, 30000);
+    const workflow = await waitForWorkflowToFinish(
+      response.body.workflowId,
+      30000,
+    );
     expect(workflow.status).toBe(WorkflowStatus.Failed);
     expect(workflow.finalResult).toEqual(expect.any(String));
 
@@ -636,15 +676,16 @@ describe("API integration tests", () => {
 
     expect(finalResult.workflowId).toBe(workflow.workflowId);
     expect(finalResult.status).toBe(WorkflowStatus.Failed);
-    const failedTasks = finalResult.tasks.filter((task) => task.status === TaskStatus.Failed);
+    const failedTasks = finalResult.tasks.filter(
+      (task) => task.status === TaskStatus.Failed,
+    );
     expect(failedTasks.length).toBeGreaterThan(0);
-    expect(failedTasks.every((task) => task.error === "Task failed")).toBe(true);
+    expect(failedTasks.every((task) => task.error === "Task failed")).toBe(
+      true,
+    );
   });
 
-  test.each([
-    ["dependencyChain"],
-    ["fullPipeline"],
-  ])(
+  test.each([["dependencyChain"], ["fullPipeline"]])(
     "POST /analysis executes a random batch (2-10) in parallel for %s",
     async (workflowName) => {
       const workflowCount = Math.floor(Math.random() * 9) + 2; // 2..10
@@ -681,11 +722,16 @@ describe("API integration tests", () => {
 
       expect(responses.every((response) => response.status === 202)).toBe(true);
 
-      const workflowIds = responses.map((response) => response.body.workflowId as string);
+      const workflowIds = responses.map(
+        (response) => response.body.workflowId as string,
+      );
       const workflowRepository = AppDataSource.getRepository(Workflow);
       const seenCompletedTaskIds = new Set<string>();
-      const completionSequence: Array<{ workflowId: string; taskId: string; stepNumber: number }> =
-        [];
+      const completionSequence: Array<{
+        workflowId: string;
+        taskId: string;
+        stepNumber: number;
+      }> = [];
       const start = Date.now();
 
       let allCompleted = false;
@@ -742,7 +788,9 @@ describe("API integration tests", () => {
       if (!allCompleted) {
         // Give each workflow a final chance to reach terminal state.
         await Promise.all(
-          workflowIds.map((workflowId) => waitForWorkflowToFinish(workflowId, 15000)),
+          workflowIds.map((workflowId) =>
+            waitForWorkflowToFinish(workflowId, 15000),
+          ),
         );
       }
 
@@ -756,7 +804,9 @@ describe("API integration tests", () => {
       );
 
       expect(
-        finalWorkflows.every((workflow) => workflow?.status === WorkflowStatus.Completed),
+        finalWorkflows.every(
+          (workflow) => workflow?.status === WorkflowStatus.Completed,
+        ),
       ).toBe(true);
       expect(
         finalWorkflows.every((workflow) =>
@@ -772,7 +822,8 @@ describe("API integration tests", () => {
 
       const hasWorkflowSwitch = completionSequence.some(
         (entry, index) =>
-          index > 0 && entry.workflowId !== completionSequence[index - 1].workflowId,
+          index > 0 &&
+          entry.workflowId !== completionSequence[index - 1].workflowId,
       );
       expect(hasWorkflowSwitch).toBe(true);
     },

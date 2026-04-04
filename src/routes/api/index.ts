@@ -8,7 +8,7 @@ const staticPath = path.join(__dirname, "../../public");
 router.use("/public", express.static(staticPath));
 
 router.get("/", (req, res) => {
-  const readmePath = path.join(__dirname, "../..", "README.md");
+  const readmePath = path.join(__dirname, "../../../README.md");
   fs.readFile(readmePath, "utf8", (err, data) => {
     if (err) {
       console.error("Error reading README.md:", err);

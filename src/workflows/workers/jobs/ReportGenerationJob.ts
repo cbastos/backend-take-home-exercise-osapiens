@@ -1,8 +1,8 @@
 import { Job } from "./Job";
-import { Task } from "../models/Task";
-import { Result } from "../models/Result";
-import { TaskStatus } from "../workers/taskRunner";
-import { AppDataSource } from "../data-source";
+import { Task } from "../../../db/Task";
+import { Result } from "../../../db/Result";
+import { TaskStatus } from "../taskRunner";
+import { AppDataSource } from "../../../db/data-source";
 import { In } from "typeorm";
 
 interface ReportTaskEntry {
@@ -14,7 +14,10 @@ interface ReportTaskEntry {
 }
 
 export class ReportGenerationJob implements Job {
-  async run(task: Task, _dependencyOutput?: unknown): Promise<{
+  async run(
+    task: Task,
+    _dependencyOutput?: unknown,
+  ): Promise<{
     workflowId: string;
     tasks: ReportTaskEntry[];
     finalReport: string;
@@ -38,29 +41,33 @@ export class ReportGenerationJob implements Job {
         })
       : [];
 
-    const resultsByTaskId = new Map(resultRows.map((row: Result) => [row.taskId, row]));
+    const resultsByTaskId = new Map(
+      resultRows.map((row: Result) => [row.taskId, row]),
+    );
 
-    const reportTasks: ReportTaskEntry[] = tasksBeforeReport.map((workflowTask) => {
-      const result = resultsByTaskId.get(workflowTask.taskId);
-      const parsedOutput = result?.data ? JSON.parse(result.data) : undefined;
+    const reportTasks: ReportTaskEntry[] = tasksBeforeReport.map(
+      (workflowTask) => {
+        const result = resultsByTaskId.get(workflowTask.taskId);
+        const parsedOutput = result?.data ? JSON.parse(result.data) : undefined;
 
-      if (workflowTask.status === TaskStatus.Failed) {
+        if (workflowTask.status === TaskStatus.Failed) {
+          return {
+            taskId: workflowTask.taskId,
+            type: workflowTask.taskType,
+            status: workflowTask.status,
+            output: parsedOutput,
+            error: "Task failed",
+          };
+        }
+
         return {
           taskId: workflowTask.taskId,
           type: workflowTask.taskType,
           status: workflowTask.status,
           output: parsedOutput,
-          error: "Task failed",
         };
-      }
-
-      return {
-        taskId: workflowTask.taskId,
-        type: workflowTask.taskType,
-        status: workflowTask.status,
-        output: parsedOutput,
-      };
-    });
+      },
+    );
 
     return {
       workflowId: task.workflow.workflowId,

@@ -1,5 +1,5 @@
-import { AppDataSource } from "../data-source";
-import { Task } from "../models/Task";
+import { AppDataSource } from "../../db/data-source";
+import { Task } from "../../db/Task";
 import { TaskRunner, TaskStatus } from "./taskRunner";
 
 interface TaskWorkerOptions {
