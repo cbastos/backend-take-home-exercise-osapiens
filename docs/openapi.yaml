@@ -10,14 +10,38 @@ paths:
   /api/v1/workflows:
     post:
       summary: Create a workflow and queue its execution
+      description: |
+        Select the `type` value from the available workflow templates.
+        Supported templates are mapped from `src/workflows/specs`:
+        - `polygonOnly` -> `polygon_only.yml`
+        - `dependencyChain` -> `dependency_chain.yml`
+        - `fullPipeline` -> `full_pipeline.yml`
       requestBody:
         required: true
         content:
           application/json:
+            example:
+              clientId: client-docs-1
+              type: fullPipeline
+              geoJson:
+                type: Feature
+                geometry:
+                  type: Polygon
+                  coordinates:
+                    [
+                      [
+                        [-63.624885020050996, -10.311050368263523],
+                        [-63.624885020050996, -10.367865108370523],
+                        [-63.61278302732815, -10.367865108370523],
+                        [-63.61278302732815, -10.311050368263523],
+                        [-63.624885020050996, -10.311050368263523],
+                      ],
+                    ]
+                properties: {}
             schema:
-              $ref: '#/components/schemas/CreateWorkflowRequest'
+              $ref: "#/components/schemas/CreateWorkflowRequest"
       responses:
-        '202':
+        "202":
           description: Workflow created and queued
           headers:
             Location:
@@ -28,19 +52,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateWorkflowResponse'
-        '400':
+                $ref: "#/components/schemas/CreateWorkflowResponse"
+        "400":
           description: Invalid request
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
           description: Failed to create workflow
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
   /api/v1/workflows/{id}:
     get:
@@ -52,18 +76,18 @@ paths:
           schema:
             type: string
       responses:
-        '200':
+        "200":
           description: Workflow retrieved
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WorkflowResponse'
-        '404':
+                $ref: "#/components/schemas/WorkflowResponse"
+        "404":
           description: Workflow not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: "#/components/schemas/ErrorResponse"
 
 components:
   schemas:
@@ -72,20 +96,49 @@ components:
       required:
         - clientId
         - geoJson
+      example:
+        clientId: client-docs-1
+        type: fullPipeline
+        geoJson:
+          type: Feature
+          geometry:
+            type: Polygon
+            coordinates:
+              [
+                [
+                  [-63.624885020050996, -10.311050368263523],
+                  [-63.624885020050996, -10.367865108370523],
+                  [-63.61278302732815, -10.367865108370523],
+                  [-63.61278302732815, -10.311050368263523],
+                  [-63.624885020050996, -10.311050368263523],
+                ],
+              ]
+          properties: {}
       properties:
         clientId:
           type: string
         type:
-          type: string
-          enum:
-            - polygonOnly
-            - dependencyChain
-            - fullPipeline
+          $ref: "#/components/schemas/WorkflowTemplateType"
           default: fullPipeline
         geoJson:
           type: object
           description: GeoJSON payload used by jobs
           additionalProperties: true
+          example:
+            type: Feature
+            geometry:
+              type: Polygon
+              coordinates:
+                [
+                  [
+                    [-63.624885020050996, -10.311050368263523],
+                    [-63.624885020050996, -10.367865108370523],
+                    [-63.61278302732815, -10.367865108370523],
+                    [-63.61278302732815, -10.311050368263523],
+                    [-63.624885020050996, -10.311050368263523],
+                  ],
+                ]
+            properties: {}
 
     CreateWorkflowResponse:
       type: object
@@ -94,6 +147,14 @@ components:
       properties:
         workflowId:
           type: string
+
+    WorkflowTemplateType:
+      type: string
+      description: Workflow template selector.
+      enum:
+        - polygonOnly
+        - dependencyChain
+        - fullPipeline
 
     WorkflowResponse:
       type: object

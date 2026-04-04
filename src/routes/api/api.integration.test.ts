@@ -107,12 +107,12 @@ describe("API integration tests", () => {
     }
   });
 
-  it("GET / returns rendered README HTML", async () => {
+  it("GET / returns Swagger UI HTML", async () => {
     const response = await request(app).get("/");
 
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
-    expect(response.text).toContain("Backend Coding Challenge");
+    expect(response.text).toContain("Swagger UI");
   });
 
   it("POST /api/v1/workflows creates a workflow and returns Location header", async () => {

@@ -16,22 +16,18 @@ This repository demonstrates a backend architecture that handles asynchronous ta
 ## Key Features
 
 1. **Entity Modeling with TypeORM**
-
    - **Task Entity:** Represents an individual unit of work with attributes like `taskType`, `status`, `progress`, and references to a `Workflow`.
    - **Workflow Entity:** Groups multiple tasks into a defined sequence or steps, allowing complex multi-step processes.
 
 2. **Workflow Creation from YAML**
-
    - Use `WorkflowFactory` to load workflow definitions from a YAML file.
    - Dynamically create workflows and tasks without code changes by updating YAML files.
 
 3. **Asynchronous Task Execution**
-
    - A background worker (`taskWorker`) continuously polls for `queued` tasks.
    - The `TaskRunner` runs the appropriate job based on a task’s `taskType`.
 
 4. **Robust Status Management**
-
    - `TaskRunner` updates the status of tasks (from `queued` to `in_progress`, `completed`, or `failed`).
    - Workflow status is evaluated after each task completes, ensuring you know when the entire workflow is `completed` or `failed`.
 
@@ -95,7 +91,6 @@ src
    ```
 
 3. **Configure TypeORM:**
-
    - Edit `data-source.ts` to ensure the `entities` array includes `Task` and `Workflow` entities.
    - Confirm database settings (e.g. SQLite file path).
 
@@ -300,7 +295,6 @@ Implement a single API endpoint to retrieve the current status and final result 
 ### **Deliverables**
 
 - **Code Implementation:**
-
   - New jobs: `PolygonAreaJob` and `ReportGenerationJob`.
   - Enhanced workflow support for interdependent tasks.
   - Workflow final results aggregation.
@@ -326,46 +320,21 @@ npm test
 npm start
 ```
 
-### 3. Create workflows by scenario
+### 3. Use Swagger UI for end-to-end testing
 
-The `POST /api/v1/workflows` endpoint supports a `type` parameter:
+Open `http://localhost:3000/` and use **Try it out** directly in the UI.
+
+The **POST `/api/v1/workflows`** endpoint supports a `type` parameter:
 
 - `polygonOnly`
 - `dependencyChain`
 - `fullPipeline`
 
-Example request:
+Create a workflow from Swagger UI and then check it using **GET `/api/v1/workflows/{id}`** with the returned `workflowId`.
 
-```bash
-curl -X POST http://localhost:3000/api/v1/workflows \
-  -H "Content-Type: application/json" \
-  -d '{
-    "clientId": "client-docs-1",
-    "type": "fullPipeline",
-    "geoJson": {
-      "type": "Feature",
-      "geometry": {
-        "type": "Polygon",
-        "coordinates": [[
-          [-63.624885020050996, -10.311050368263523],
-          [-63.624885020050996, -10.367865108370523],
-          [-63.61278302732815, -10.367865108370523],
-          [-63.61278302732815, -10.311050368263523],
-          [-63.624885020050996, -10.311050368263523]
-        ]]
-      },
-      "properties": {}
-    }
-  }'
-```
+### 4. Expected workflow response shape
 
-### 4. Check workflow status
-
-```bash
-curl http://localhost:3000/api/v1/workflows/<workflowId>
-```
-
-Expected shape:
+Expected response shape:
 
 ```json
 {
