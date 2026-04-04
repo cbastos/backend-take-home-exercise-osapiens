@@ -1,5 +1,6 @@
 import { TaskRunner, TaskStatus } from "./taskRunner";
 import { Task } from "../entities";
+import { TaskRepository } from "../../repositories/TaskRepository";
 import {
   createResultRepository,
   createTaskRepository,
@@ -25,27 +26,7 @@ export async function taskWorker(options: TaskWorkerOptions = {}) {
 
   while (shouldContinue()) {
     const queuedTasks = await taskRepository.findQueuedWithWorkflowOrdered();
-
-    let task: Task | undefined;
-    for (const queuedTask of queuedTasks) {
-      if (!queuedTask.dependencyTaskId) {
-        task = queuedTask;
-        break;
-      }
-
-      const dependencyTask = await taskRepository.findById(
-        queuedTask.dependencyTaskId,
-      );
-
-      if (
-        !dependencyTask ||
-        dependencyTask.status === TaskStatus.Completed ||
-        dependencyTask.status === TaskStatus.Failed
-      ) {
-        task = queuedTask;
-        break;
-      }
-    }
+    const task = await pickNextTask(queuedTasks, taskRepository);
 
     if (task) {
       try {
@@ -64,4 +45,29 @@ export async function taskWorker(options: TaskWorkerOptions = {}) {
     // Wait before checking for the next task again
     await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
   }
+}
+
+async function pickNextTask(
+  queuedTasks: Task[],
+  taskRepository: TaskRepository,
+): Promise<Task | undefined> {
+  for (const queuedTask of queuedTasks) {
+    if (!queuedTask.dependencyTaskId) {
+      return queuedTask;
+    }
+
+    const dependencyTask = await taskRepository.findById(
+      queuedTask.dependencyTaskId,
+    );
+
+    if (
+      !dependencyTask ||
+      dependencyTask.status === TaskStatus.Completed ||
+      dependencyTask.status === TaskStatus.Failed
+    ) {
+      return queuedTask;
+    }
+  }
+
+  return undefined;
 }

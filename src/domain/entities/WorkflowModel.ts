@@ -1,4 +1,4 @@
-import { TaskModel } from "./TaskModel";
+import { Task } from "./Task";
 
 export type WorkflowState = "initial" | "in_progress" | "completed" | "failed";
 
@@ -17,7 +17,7 @@ export class WorkflowModel {
     public clientId: string,
     public status: WorkflowState,
     public finalResult: string | null = null,
-    public tasks: TaskModel[] = [],
+    public tasks: Task[] = [],
   ) {}
 
   getNumberOfCompletedTasks(): number {

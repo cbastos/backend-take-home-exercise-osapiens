@@ -85,11 +85,6 @@ export class TaskRunner {
     await this.workflowRepository.save(currentWorkflow);
   }
 
-  /**
-   * Runs the appropriate job based on the task's type, managing the task's status.
-   * @param task - The task model that determines which job to run.
-   * @throws If the job fails, it rethrows the error.
-   */
   async run(task: Task): Promise<void> {
     let dependencyOutput: unknown = undefined;
 
