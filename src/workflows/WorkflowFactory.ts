@@ -17,13 +17,6 @@ export class WorkflowFactory {
     private taskRepository: TaskRepository,
   ) {}
 
-  /**
-   * Creates a workflow by using a workflow template and constructing the Workflow and Task entities.
-   * @param workflowDef - Parsed workflow definition template.
-   * @param clientId - Client identifier for the workflow.
-   * @param geoJson - The geoJson data string for tasks (customize as needed).
-   * @returns A promise that resolves to the created Workflow.
-   */
   async createWorkflowFromTemplate(
     workflowDef: WorkflowDefinition,
     clientId: string,
@@ -34,9 +27,7 @@ export class WorkflowFactory {
       WorkflowStatus.Initial,
     );
 
-    const sortedSteps = [...workflowDef.steps].sort(
-      (a, b) => a.stepNumber - b.stepNumber,
-    );
+    const sortedSteps = workflowDef.getSortedSteps();
     const tasksByStepNumber = new Map<number, TaskModel>();
 
     for (const step of sortedSteps) {

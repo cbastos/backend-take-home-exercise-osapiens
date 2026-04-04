@@ -8,9 +8,20 @@ export interface WorkflowStep {
   dependsOn?: number;
 }
 
-export interface WorkflowDefinition {
+interface WorkflowDefinitionData {
   name: string;
   steps: WorkflowStep[];
+}
+
+export class WorkflowDefinition {
+  constructor(
+    public name: string,
+    public steps: WorkflowStep[],
+  ) {}
+
+  getSortedSteps(): WorkflowStep[] {
+    return [...this.steps].sort((a, b) => a.stepNumber - b.stepNumber);
+  }
 }
 
 const workflowTemplateFiles: Record<string, string> = {
@@ -30,6 +41,7 @@ export class WorkflowTemplateRepository {
 
     const templatePath = path.join(this.specsDirectory, fileName);
     const fileContent = fs.readFileSync(templatePath, "utf8");
-    return yaml.load(fileContent) as WorkflowDefinition;
+    const rawDefinition = yaml.load(fileContent) as WorkflowDefinitionData;
+    return new WorkflowDefinition(rawDefinition.name, rawDefinition.steps);
   }
 }
