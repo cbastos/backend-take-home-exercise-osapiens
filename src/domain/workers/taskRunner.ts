@@ -1,5 +1,4 @@
 import { getJobForTaskType } from "./jobs/JobFactory";
-import { WorkflowStatus } from "../WorkflowFactory";
 import { TaskRepository } from "../../repositories/TaskRepository";
 import { WorkflowRepository } from "../../repositories/WorkflowRepository";
 import { ResultRepository } from "../../repositories/ResultRepository";
@@ -57,30 +56,11 @@ export class TaskRunner {
       return;
     }
 
-    const allCompleted = currentWorkflow.tasks.every(
-      (t) => t.status === TaskStatus.Completed,
-    );
-    const anyFailed = currentWorkflow.tasks.some(
-      (t) => t.status === TaskStatus.Failed,
-    );
-
-    if (anyFailed) {
-      currentWorkflow.status = WorkflowStatus.Failed;
-    } else if (allCompleted) {
-      currentWorkflow.status = WorkflowStatus.Completed;
-    } else {
-      currentWorkflow.status = WorkflowStatus.InProgress;
-    }
-
-    if (
-      currentWorkflow.status === WorkflowStatus.Completed ||
-      currentWorkflow.status === WorkflowStatus.Failed
-    ) {
-      currentWorkflow.finalResult =
-        await this.buildFinalResultPayload(currentWorkflow);
-    } else {
-      currentWorkflow.finalResult = null;
-    }
+    currentWorkflow.updateStatusFromTasks();
+    const finalResult = currentWorkflow.isFinished()
+      ? await this.buildFinalResultPayload(currentWorkflow)
+      : null;
+    currentWorkflow.updateFinalResult(finalResult);
 
     await this.workflowRepository.save(currentWorkflow);
   }
@@ -97,17 +77,16 @@ export class TaskRunner {
         throw new Error(`Dependency task ${task.dependencyTaskId} not found.`);
       }
 
-      if (
-        dependencyTask.status === TaskStatus.Queued ||
-        dependencyTask.status === TaskStatus.InProgress
-      ) {
+      if (dependencyTask.isPending()) {
         // Dependency is still running, so this task must wait.
         return;
       }
 
-      if (dependencyTask.status === TaskStatus.Failed) {
-        task.status = TaskStatus.Failed;
-        task.progress = "dependency task failed";
+      if (dependencyTask.hasFailed()) {
+        task.update({
+          status: TaskStatus.Failed,
+          description: "dependency task failed",
+        });
         await this.taskRepository.save(task);
         await this.updateWorkflowStatus(task.workflowId);
         return;
@@ -122,8 +101,10 @@ export class TaskRunner {
         : undefined;
     }
 
-    task.status = TaskStatus.InProgress;
-    task.progress = "starting job...";
+    task.update({
+      status: TaskStatus.InProgress,
+      description: "starting job...",
+    });
     await this.taskRepository.save(task);
     const job = getJobForTaskType(task.taskType, {
       taskRepository: this.taskRepository,
@@ -141,8 +122,7 @@ export class TaskRunner {
         JSON.stringify(taskResult || {}),
       );
       task.resultId = result.resultId;
-      task.status = TaskStatus.Completed;
-      task.progress = null;
+      task.update({ status: TaskStatus.Completed, description: null });
       await this.taskRepository.save(task);
     } catch (error: any) {
       console.error(
@@ -150,8 +130,7 @@ export class TaskRunner {
         error,
       );
 
-      task.status = TaskStatus.Failed;
-      task.progress = null;
+      task.update({ status: TaskStatus.Failed, description: null });
       await this.taskRepository.save(task);
 
       throw error;

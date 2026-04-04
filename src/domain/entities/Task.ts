@@ -13,4 +13,21 @@ export class Task {
     public resultId: string | null = null,
     public dependencyTaskId: string | null = null,
   ) {}
+
+  isFinished(): boolean {
+    return this.status === "completed" || this.status === "failed";
+  }
+
+  isPending(): boolean {
+    return this.status === "queued" || this.status === "in_progress";
+  }
+
+  hasFailed(): boolean {
+    return this.status === "failed";
+  }
+
+  update(input: { status: TaskState; description: string | null }): void {
+    this.status = input.status;
+    this.progress = input.description;
+  }
 }

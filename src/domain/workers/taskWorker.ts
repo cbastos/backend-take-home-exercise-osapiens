@@ -60,11 +60,7 @@ async function pickNextTask(
       queuedTask.dependencyTaskId,
     );
 
-    if (
-      !dependencyTask ||
-      dependencyTask.status === TaskStatus.Completed ||
-      dependencyTask.status === TaskStatus.Failed
-    ) {
+    if (!dependencyTask || dependencyTask.isFinished()) {
       return queuedTask;
     }
   }
