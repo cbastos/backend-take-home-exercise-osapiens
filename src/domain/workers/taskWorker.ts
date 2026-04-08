@@ -13,7 +13,7 @@ interface TaskWorkerOptions {
 }
 
 export async function taskWorker(options: TaskWorkerOptions = {}) {
-  const pollIntervalMs = options.pollIntervalMs ?? 5000;
+  const pollIntervalMs = options.pollIntervalMs ?? 0;
   const shouldContinue = options.shouldContinue ?? (() => true);
   const taskRepository = createTaskRepository();
   const workflowRepository = createWorkflowRepository();
